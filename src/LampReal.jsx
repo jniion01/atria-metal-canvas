@@ -33,7 +33,7 @@ function Part({id,onSelect,children}){
  return <group onClick={e=>{if(e.delta>5)return;e.stopPropagation();onSelect(id)}} onPointerOver={e=>{e.stopPropagation();document.body.style.cursor='pointer'}} onPointerOut={()=>{document.body.style.cursor=''}}>{children}</group>;
 }
 function Wire({points,color='#d8d8d2',radius=.0011}){
- const g=useMemo(()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),24,radius,8),[points,radius]);
+ const g=useMemo(()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)),false,'catmullrom',.12),96,radius,8),[points,radius]);
  useEffect(()=>()=>g.dispose(),[g]);
  return <mesh geometry={g} dispose={null}><meshStandardMaterial color={color} roughness={.7}/></mesh>;
 }
