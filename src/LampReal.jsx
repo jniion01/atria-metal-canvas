@@ -8,7 +8,7 @@ import {lampStages} from './lampStages';
 // and a screwed back cover that carries the light, the power supply and the
 // keyhole hangers. Dimensions follow the engineering drawing, in metres.
 export const L1={t:.0012,acrylic:.003,cover:.001,bump:.004,tabs:[.45,.15,-.15,-.45],tabW:.03,tabD:.013,tabX:.142,
- starX:.045,profile:[.0164,.007],st:[-.472,.472],strip:.91,screwY:.465,keyX:.1,keyY:.435,press:[.4,0,-.4],pressX:.115,
+ starX:.045,profile:[.0164,.007],st:[-.472,.472],strip:.90,screwY:.465,keyX:.1,keyY:.435,press:[.4,0,-.4],pressX:.115,
  psu:[.037,.13,.028],psuX:-.1185,psuY:-.265,jbox:[.03,.038,.018],jboxY:-.176,jbox2Y:-.361,ctrl:[.034,.095,.018],ctrlX:.119,ctrlY:-.3325,cordX:-.12,buttonX:.115,glow:'#8fbcff'};
 function coverGeometry(w,h,t){
  // Outline with the cord notch; holes: 2 keyholes, 8 for the M4 screws, 6 for the acrylic standoffs.
@@ -19,7 +19,7 @@ function coverGeometry(w,h,t){
   const kx=sx*L1.keyX,y=L1.keyY,y0=y-.008,ex=kx+.012,a=Math.PI/6,p=new THREE.Path();
   p.moveTo(kx-.003,y0-.003);p.lineTo(kx-.003,y);p.absarc(kx,y,.003,Math.PI,0,true);p.lineTo(kx+.003,y0+.003);
   p.absarc(ex,y0,.006,Math.PI-a,-Math.PI+a,true);p.closePath();s.holes.push(p);
-  L1.tabs.forEach(ty=>round(sx*L1.tabX,ty,.00225));L1.press.forEach(py=>round(sx*L1.pressX,py,.00225));[-1,1].forEach(q=>{round(sx*L1.starX,q*L1.screwY,.0016);round(sx*.075,q*L1.screwY,.0016)});
+  L1.tabs.forEach(ty=>round(sx*L1.tabX,ty,.00275));L1.press.forEach(py=>round(sx*L1.pressX,py,.00225));[-1,1].forEach(q=>{round(sx*L1.starX,q*L1.screwY,.0016);round(sx*.075,q*L1.screwY,.0016)});
  }
  return new THREE.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:14});
 }
