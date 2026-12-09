@@ -12,8 +12,8 @@ const nativeIcon='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://ww
 
 export default function ARPreview({modelSource,modelProps,config,onClose,onFormatChange,unavailable}){
  const viewer=useRef(),dialog=useRef();
- const single=config.construction==='lamp'||config.construction==='lamp2';
- const initialFormat=useRef(single?'lamp':config.format==='large'?'large':'a3').current,buildProps=useRef(modelProps).current,urls=useRef([]);
+ const single=config.construction==='lamp'||config.construction==='lamp2'||config.construction==='lamp3';
+ const initialFormat=useRef(config.construction==='lamp3'?'lamp7':single?'lamp':config.format==='large'?'large':'a3').current,buildProps=useRef(modelProps).current,urls=useRef([]);
  const [assets,setAssets]=useState({}),[size,setSize]=useState(initialFormat),[sizeError,setSizeError]=useState(false),asset=assets[size];
  const [ready,setReady]=useState(false),[supported,setSupported]=useState(false);
  const [status,setStatus]=useState(()=>needsARReload?'failed':'not-presenting'),[error,setError]=useState('');
@@ -85,7 +85,7 @@ export default function ARPreview({modelSource,modelProps,config,onClose,onForma
   </model-viewer>:<div className="ar-loading" role="status">{error?'Модель недоступна':<><span className="ar-spinner"/>Подготавливаем вашу конфигурацию…</>}</div>}</div>
   <div className="ar-info">
    {sizeSwitch()}
-   <div className="ar-dimensions"><span>{single?'Ночник · 30 × 100 × 7 см':'Изображение · '+sizes.find(s=>s[0]===size)[2]}</span>{asset&&<span>Снаружи · {(asset.size[0]*100).toFixed(1)} × {(asset.size[1]*100).toFixed(1)} см</span>}</div>
+   <div className="ar-dimensions"><span>{config.construction==='lamp3'?'Ночник · 21 × 70 × 4,2 см':single?'Ночник · 30 × 100 × 7 см':'Изображение · '+sizes.find(s=>s[0]===size)[2]}</span>{asset&&<span>Снаружи · {(asset.size[0]*100).toFixed(1)} × {(asset.size[1]*100).toFixed(1)} см</span>}</div>
    <p>{ios?'В Quick Look выберите «AR» и направьте камеру на стену. Дождитесь распознавания поверхности, затем сдвиньте картину в нужное место.':'Наведите камеру на стену и медленно перемещайте телефон. После размещения объект можно двигать одним пальцем'+(single?'.':', а размер — менять кнопками внизу экрана.')}</p>
    <p className="ar-note">Нужны свет и заметная фактура стены. Размер зафиксирован; точность привязки зависит от камеры и отслеживания.</p>
    {error&&<p role="alert" className="ar-error">{error}</p>}

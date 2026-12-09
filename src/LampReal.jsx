@@ -29,18 +29,18 @@ function tabGeometry(side){
  const p=new THREE.Path();p.absarc(-side*.0009,0,.003,0,Math.PI*2,true);s.holes.push(p);
  return new THREE.ExtrudeGeometry(s,{depth:L1.t,bevelEnabled:false,curveSegments:14});
 }
-function Part({id,onSelect,children}){
+export function Part({id,onSelect,children}){
  return <group onClick={e=>{if(e.delta>5)return;e.stopPropagation();onSelect(id)}} onPointerOver={e=>{e.stopPropagation();document.body.style.cursor='pointer'}} onPointerOut={()=>{document.body.style.cursor=''}}>{children}</group>;
 }
-function Wire({points,color='#d8d8d2',radius=.0011}){
+export function Wire({points,color='#d8d8d2',radius=.0011}){
  const g=useMemo(()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)),false,'catmullrom',.12),96,radius,8),[points,radius]);
  useEffect(()=>()=>g.dispose(),[g]);
  return <mesh geometry={g} dispose={null}><meshStandardMaterial color={color} roughness={.7}/></mesh>;
 }
-const hi=on=>on?'#335258':'#000';
-const Steel=({on})=><meshPhysicalMaterial color="#cfd0cc" metalness={1} roughness={.42} anisotropy={.5} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06}/>;
-const Alu=({on})=><meshStandardMaterial color="#c9ccce" metalness={1} roughness={.4} emissive={hi(on)} emissiveIntensity={.06}/>;
-const Zinc=({on})=><meshStandardMaterial color={on?'#778c83':'#b9bcbb'} metalness={1} roughness={.3}/>;
+export const hi=on=>on?'#335258':'#000';
+export const Steel=({on})=><meshPhysicalMaterial color="#cfd0cc" metalness={1} roughness={.42} anisotropy={.5} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06}/>;
+export const Alu=({on})=><meshStandardMaterial color="#c9ccce" metalness={1} roughness={.4} emissive={hi(on)} emissiveIntensity={.06}/>;
+export const Zinc=({on})=><meshStandardMaterial color={on?'#778c83':'#b9bcbb'} metalness={1} roughness={.3}/>;
 export function RealLampModel({mode,explode,selected,onSelect,motion,onModelReady,lampLight=1,onLampButton}){
  const root=useRef(),shell=useRef(),acrylic=useRef(),light=useRef(),power=useRef(),cover=useRef(),fix=useRef(),wall=useRef(),halo=useRef();
  const {invalidate,gl}=useThree();

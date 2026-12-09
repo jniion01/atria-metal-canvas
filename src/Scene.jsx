@@ -13,6 +13,7 @@ import {dimensions} from './dimensions';
 import {viewRadius,fitDistance,safeView,inspectionDistance,resizedDistance,nearPlane} from './viewFraming';
 import {LampModel} from './Lamp';
 import {RealLampModel} from './LampReal';
+import {RealLamp7Model} from './LampReal7';
 import {getMetalMaps,getFabricMaps,getStudioEnvironment,getPlaster} from './textures';
 
 function Environment({room,theme}){
@@ -117,7 +118,7 @@ function Controls({format,resetKey,mode,wall,motion,construction}){
    controls.maxDistance=fit*3;
    // Safari toolbars and UI resizing preserve the user's angle and relative zoom.
    const distance=reset?fit:resizedDistance(camera.position.distanceTo(controls.target),previous.fit,fit,controls.minDistance,controls.maxDistance);
-   const direction=reset?(mode==='assembly'&&construction==='lamp2'?new THREE.Vector3(-1.15,.16,.62):new THREE.Vector3(mode==='assembly'?-.42:0,mode==='assembly'?.12:0,1)):camera.position.clone().sub(controls.target);
+   const direction=reset?(mode==='assembly'&&(construction==='lamp2'||construction==='lamp3')?new THREE.Vector3(-1.15,.16,.62):new THREE.Vector3(mode==='assembly'?-.42:0,mode==='assembly'?.12:0,1)):camera.position.clone().sub(controls.target);
    controls.target.set(0,0,0);
    camera.near=nearPlane(distance,radius);camera.far=Math.max(30,controls.maxDistance+radius*2);
    camera.setViewOffset(size.width,size.height,size.width/2-(safe.x+safe.width/2),size.height/2-(safe.y+safe.height/2),size.width,size.height);
@@ -140,7 +141,7 @@ function Controls({format,resetKey,mode,wall,motion,construction}){
  });return null;
 }
 function Gallery({wall,format,mode,theme,construction}){
- const {width:w,height:h}=dimensions[format],depth=format==='large'?.04:.024,z=format==='lamp'?(construction==='lamp2'?-.0632:-.074):-depth-.026,dark=theme==='dark',plaster=getPlaster();
+ const {width:w,height:h}=dimensions[format],depth=format==='large'?.04:.024,z=format==='lamp7'?-.0352:format==='lamp'?(construction==='lamp2'?-.0632:-.074):-depth-.026,dark=theme==='dark',plaster=getPlaster();
  if(!wall||mode!=='object')return null;
  const gap=h*.11,mw=w+gap*2,mh=h+gap*2,trim=Math.max(.006,h*.009),base=-h*.76;
  const mat=<meshStandardMaterial color={dark?'#66685f':'#d4d0c6'} roughness={.82}/>;
@@ -155,7 +156,7 @@ function Gallery({wall,format,mode,theme,construction}){
  </group>;
 }
 function Lighting({format}){
- const key=useRef(),fill=useRef(),{invalidate,gl}=useThree();const extent=format==='large'?1.55:format==='lamp'?.8:.5,dim=format==='lamp'?.55:1;
+ const key=useRef(),fill=useRef(),{invalidate,gl}=useThree();const extent=format==='large'?1.55:format==='lamp'?.8:format==='lamp7'?.6:.5,dim=format==='lamp'||format==='lamp7'?.55:1;
  useEffect(()=>{key.current.lookAt(0,0,0);fill.current.lookAt(0,0,0);gl.shadowMap.needsUpdate=true;invalidate()},[format,gl,invalidate]);
  return <><ambientLight intensity={.16*dim}/><rectAreaLight ref={key} color="#fff5e8" intensity={2.6*dim} width={2.4} height={3} position={[-2,.45,3.5]}/><rectAreaLight ref={fill} color="#ecf0fa" intensity={1.3*dim} width={1.3} height={2.8} position={[2.2,.15,2.8]}/><directionalLight color="#fff8ef" position={[-2,.9,4]} intensity={.9*dim} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-extent} shadow-camera-right={extent} shadow-camera-top={extent} shadow-camera-bottom={-extent} shadow-camera-near={.5} shadow-camera-far={12} shadow-radius={3} shadow-normalBias={.0002} shadow-bias={-.00002}/></>;
 }
@@ -165,7 +166,7 @@ function Scene(props){
  const revision=[props.format,props.pattern.id,props.color,props.fabric,props.engraving,props.mode,props.room,props.wall,props.theme,props.selected,props.explode,props.construction,props.lampLight].join('|');
  return <Boundary onError={props.onSceneError} fallback={<div className="poster-fallback"><div dangerouslySetInnerHTML={{__html:props.construction==='folded'?props.pattern.folded.svg:props.pattern.svg}}/><p>3D недоступно в этом браузере.</p></div>}><Canvas frameloop="demand" dpr={window.innerWidth<800?Math.min(2,Math.max(1.5,window.devicePixelRatio||1)):1.5} shadows={{type:THREE.PCFSoftShadowMap}} camera={{position:[0,0,1.5],fov:34,near:.001,far:30}} gl={{antialias:true,alpha:true,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1}} onPointerMissed={()=>props.onSelect(null)}>
  <Environment room={props.room} theme={props.theme}/><Lighting format={props.format} room={props.room}/><Gallery {...props}/>
- {props.construction==='lamp2'?<RealLampModel {...props} motion={motion}/>:props.construction==='lamp'?<LampModel {...props} motion={motion}/>:props.mode==='detail'?<MaterialStudy {...props}/>:<Model {...props} motion={motion}/>}
+ {props.construction==='lamp3'?<RealLamp7Model {...props} motion={motion}/>:props.construction==='lamp2'?<RealLampModel {...props} motion={motion}/>:props.construction==='lamp'?<LampModel {...props} motion={motion}/>:props.mode==='detail'?<MaterialStudy {...props}/>:<Model {...props} motion={motion}/>}
  <Controls format={props.format} mode={props.mode} wall={props.wall} construction={props.construction} resetKey={props.resetKey} motion={motion}/>
  <RenderEngine photo={props.photo} revision={revision} motion={motion} onPhotoStatus={props.onPhotoStatus} onStats={props.onStats} benchmark={props.benchmark} room={props.room} artwork={props}/>
  </Canvas></Boundary>
