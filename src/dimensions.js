@@ -4,6 +4,7 @@ export const dimensions = {
  large:{width:1,height:1.5,metal:.003,label:'1000 × 1500 мм'},
  lamp:{width:.3,height:1,metal:.002,depth:.07,label:'300 × 1000 × 70 мм'},
  lamp7:{width:.21,height:.7,metal:.0012,depth:.042,label:'210 × 700 × 42 мм'},
+ lamp8:{width:.24,height:.8,metal:.0012,depth:.048,label:'240 × 800 × 48 мм'},
 };
 export function cameraDistance(format,mode,aspect=1){
  const d=dimensions[format];

@@ -5,16 +5,12 @@ import {dimensions} from './dimensions';
 import {lampFront,faceGeometry,glowTexture} from './Lamp';
 import {lampStages} from './lampStages';
 import {Part,Wire,Steel,Alu,Zinc} from './LampReal';
-// ATRIA L1-700: the L1 star at 0.7 scale in a 210 × 700 × 42 mm shell. A 12 mm return
+// ATRIA L1-700 / L1-800: the L1 star scaled down (0.7 or 0.8) in a shell with depth = 6 % of height. A 12 mm return
 // runs round the whole back edge and carries 14 press-in M3 nuts for the cover; the
-// opal sheet hangs on eight welded studs on the back of the face. Metres throughout.
-const mm=v=>v/1000;
-export const L7={t:.0012,rib:.012,acrylic:[.176,.662,.003],cover:.001,bump:.004,lineX:.03,profile:[.0164,.007],profY:.312,strip:.6,screwY:.306,
- nuts:[...[-1,1].flatMap(s=>[-.3,-.15,0,.15,.3].map(y=>[s*.0985,y])),...[-1,1].flatMap(s=>[-.05,.05].map(x=>[x,s*.3435]))],
- studs:[...[-1,1].flatMap(s=>[-1,1].map(q=>[s*.06,q*.324])),...[-1,1].flatMap(s=>[-1,1].map(q=>[s*.08,q*.16]))],
- keyX:.0815,keyY0:.245,keyRest:.255,cap:[.013,.025,.008],cordX:-.08,notch:.009,buttonX:0,buttonZ:.021,
- psu:[-.0815,-.1445,.016,.251,.03],rk1:[-.081,-.2925,.016,.035,.015],rk2:[-.081,.0035,.016,.035,.015],ctrl:[-.081,.056,.014,.06,.006],bumpers:[[-.07,-.32],[.07,-.32],[-.07,.32],[.07,.32]],glow:'#8fbcff'};
-function coverGeometry(w,h,t){
+// opal sheet hangs on eight welded studs on the back of the face. The mains cord leaves
+// through a round Ø10 hole with a grommet in the bottom wall, so no sharp edge touches it. Metres throughout.
+import {L1S} from './lampSmall';
+function coverGeometry(L7,w,h,t){
  const s=new THREE.Shape();s.moveTo(-w/2,-h/2);s.lineTo(w/2,-h/2);s.lineTo(w/2,h/2);s.lineTo(-w/2,h/2);s.closePath();
  const round=(cx,cy,r)=>{const p=new THREE.Path();p.absarc(cx,cy,r,0,Math.PI*2,true);s.holes.push(p)};
  for(const sx of [-1,1]){ // straight keyhole: Ø10 entry below, 5 mm slot 10 mm up — the screw rests at the top
@@ -24,18 +20,25 @@ function coverGeometry(w,h,t){
  L7.nuts.forEach(([x,y])=>round(x,y,.00225));[-1,1].forEach(sx=>[-1,1].forEach(q=>round(sx*L7.lineX,q*L7.screwY,.0016)));
  return new THREE.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:16});
 }
-export function RealLamp7Model({mode,explode,selected,onSelect,motion,onModelReady,lampLight=1,onLampButton}){
+// Bottom wall as a plate with the round cord hole; s runs from the inner face plane backwards.
+function bottomGeometry(L7,w,inner,t){
+ const s=new THREE.Shape();s.moveTo(-w/2+t,0);s.lineTo(w/2-t,0);s.lineTo(w/2-t,-inner);s.lineTo(-w/2+t,-inner);s.closePath();
+ const p=new THREE.Path();p.absarc(L7.cordX,-(L7.cordZ-t),L7.cordHole/2,0,Math.PI*2,true);s.holes.push(p);
+ const g=new THREE.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:24});g.rotateX(Math.PI/2);return g;
+}
+export function RealLamp7Model({variant='700',mode,explode,selected,onSelect,motion,onModelReady,lampLight=1,onLampButton}){
+ const L7=L1S[variant];
  const root=useRef(),shell=useRef(),acrylic=useRef(),light=useRef(),power=useRef(),cover=useRef(),fix=useRef(),wall=useRef(),halo=useRef();
  const {invalidate,gl}=useThree();
- const {width:w,height:h,depth}=dimensions.lamp7,f=lampFront,t=L7.t,zc=f-depth,rib=L7.rib; // zc — back plane of the shell
- const face=useMemo(()=>faceGeometry(w,h,t),[w,h,t]),glow=useMemo(()=>glowTexture(w,h),[w,h]),plate=useMemo(()=>coverGeometry(w-.001,h-.001,L7.cover),[w,h]);
- const wires=useMemo(()=>({
-  cord:[[L7.cordX,-.31,zc+.009],[L7.cordX,-.335,zc+.006],[L7.cordX,-.349,zc+.004],[L7.cordX,-.356,zc+.001],[L7.cordX,-.37,zc-.003],[L7.cordX,-.62,zc-.0035]],
-  leads:[[-.081,.086,zc+.003],[-.0715,.1,zc+.002],[-.0715,.326,zc+.002],[L7.lineX,.326,zc+.002],[L7.lineX,.312,zc+.003]],
-  leads2:[[-L7.lineX,.326,zc+.002],[-L7.lineX,.312,zc+.003]],
-  button:[[-.081,.026,zc+.003],[-.0715,.01,zc+.002],[-.0715,-.318,zc+.002],[0,-.318,zc+.004],[0,-.33,zc+.012],[0,-.338,f-L7.buttonZ]],
-  dc:[[-.081,-.019,zc+.01],[-.081,-.0145,zc+.008]]}),[zc,f]);
- useEffect(()=>()=>{face.dispose();glow.dispose();plate.dispose()},[face,glow,plate]);
+ const {w,h,depth}=L7,f=lampFront,t=L7.t,zc=f-depth,rib=L7.rib; // zc — back plane of the shell
+ const face=useMemo(()=>faceGeometry(w,h,t),[w,h,t]),glow=useMemo(()=>glowTexture(w,h),[w,h]),plate=useMemo(()=>coverGeometry(L7,w-.001,h-.001,L7.cover),[L7,w,h]),bottom=useMemo(()=>bottomGeometry(L7,w,depth-t,t),[L7,w,depth,t]);
+ const wires=useMemo(()=>{const c=L7.cordX,zx=f-L7.cordZ,X=-L7.zoneX-.0015,yt=L7.profY+.014,yb=-L7.zoneY-.003,[ex,ey,,eh]=L7.ctrl;return {
+  cord:[[c,L7.rk1[1]-L7.rk1[3]/2,zc+.004],[c,L7.pclip[1],zc+.0035],[c,-h/2+.012,zx],[c,-h/2-.004,zx],[c,-h/2-.02,zc-.003],[c,-h/2-.3,zc-.0035]],
+  leads:[[ex,ey+eh/2,zc+.003],[X,ey+eh/2+.015,zc+.002],[X,yt,zc+.002],[L7.lineX,yt,zc+.002],[L7.lineX,L7.profY,zc+.003]],
+  leads2:[[-L7.lineX,yt,zc+.002],[-L7.lineX,L7.profY,zc+.003]],
+  button:[[ex,ey-eh/2,zc+.003],[X,ey-eh/2-.01,zc+.002],[X,yb,zc+.002],[0,yb,zc+.004],[0,-h/2+.02,zc+.012],[0,-h/2+.012,f-L7.buttonZ]],
+  dc:[[L7.psu[0],L7.psu[1]+L7.psu[3]/2,zc+.01],[L7.rk2[0],L7.rk2[1]-L7.rk2[3]/2,zc+.008]]}},[L7,zc,f,h]);
+ useEffect(()=>()=>{face.dispose();glow.dispose();plate.dispose();bottom.dispose()},[face,glow,plate,bottom]);
  useEffect(()=>{onModelReady?.(()=>root.current?.userData.arReady?root.current:null);return()=>onModelReady?.(null)},[onModelReady]);
  useEffect(()=>{gl.shadowMap.needsUpdate=true;invalidate()},[gl,invalidate,lampLight]);
  useFrame((_,delta)=>{
@@ -48,7 +51,7 @@ export function RealLamp7Model({mode,explode,selected,onSelect,motion,onModelRea
   root.current.userData.arReady=mode==='object'&&explode===0&&!changed;
   if(changed){motion.changedAt=performance.now();gl.shadowMap.needsUpdate=true;invalidate()}
  });
- const pick={onSelect},inner=depth-t,zm=f-t-inner/2,on=id=>selected===id,[pw,ph]=L7.profile,n=L7.notch/2,cx=L7.cordX;
+ const pick={onSelect},inner=depth-t,zm=f-t-inner/2,on=id=>selected===id,[pw,ph]=L7.profile,cx=L7.cordX;
  const press=e=>{if(e.delta>5)return;e.stopPropagation();onLampButton?.()};
  const box=(x,y,z,size,key,mat)=><mesh key={key} castShadow receiveShadow position={[x,y,z]}><boxGeometry args={size}/>{mat}</mesh>;
  const pins=(points,r,len,z,color,key)=>points.map(([x,y])=><mesh key={key+x+y} position={[x,y,z]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[r,r,len,12]}/><meshStandardMaterial color={color} metalness={.9} roughness={.35}/></mesh>);
@@ -61,12 +64,10 @@ export function RealLamp7Model({mode,explode,selected,onSelect,motion,onModelRea
    </React.Fragment>)}
    {box(0,h/2-t/2,zm,[w-2*t,t,inner],'top',<Steel on={on('metal')}/>)}
    {box(0,h/2-t-(rib-t)/2,zc+t/2,[w-2*rib,rib-t,t],'rt',<Steel on={on('metal')}/>)}
-   {/* bottom wall and return with the cord notch at the back edge */}
-   {box((-w/2+t+cx-n)/2,-h/2+t/2,zm,[cx-n+w/2-t,t,inner],'b1',<Steel on={on('metal')}/>)}
-   {box((cx+n+w/2-t)/2,-h/2+t/2,zm,[w/2-t-cx-n,t,inner],'b2',<Steel on={on('metal')}/>)}
-   {box(cx,-h/2+t/2,zm+L7.notch/2,[n*2,t,inner-L7.notch],'b3',<Steel on={on('metal')}/>)}
-   {box((-w/2+rib+cx-n)/2,-h/2+t+(rib-t)/2,zc+t/2,[cx-n+w/2-rib,rib-t,t],'rb1',<Steel on={on('metal')}/>)}
-   {box((cx+n+w/2-rib)/2,-h/2+t+(rib-t)/2,zc+t/2,[w/2-rib-cx-n,rib-t,t],'rb2',<Steel on={on('metal')}/>)}
+   {/* bottom wall with the round cord hole, and a continuous bottom return */}
+   <mesh geometry={bottom} dispose={null} position={[0,-h/2+t,f-t]} castShadow receiveShadow><Steel on={on('metal')}/></mesh>
+   {box(0,-h/2+t+(rib-t)/2,zc+t/2,[w-2*rib,rib-t,t],'rb',<Steel on={on('metal')}/>)}
+   <mesh position={[cx,-h/2+t/2,f-L7.cordZ]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[L7.cordHole/2,.0012,10,28]}/><meshStandardMaterial color="#1c1d1c" roughness={.8}/></mesh>
    {pins(L7.nuts,.0028,.0014,zc+t+.0007,'#aeb2b0','n')}
    {pins(L7.studs,.0015,.008,f-t-.004,'#9fa3a1','s')}
   </Part>
@@ -90,7 +91,7 @@ export function RealLamp7Model({mode,explode,selected,onSelect,motion,onModelRea
   <group ref={power}><Part id="power" {...pick}>
    {[L7.psu,L7.rk1,L7.rk2].map(([x,y,a,b,c],i)=><mesh key={i} castShadow position={[x,y,zc+c/2]}><boxGeometry args={[a,b,c]}/><meshStandardMaterial color={on('power')?'#a9c1b7':'#ecece8'} roughness={.6}/></mesh>)}
    <mesh position={[L7.ctrl[0],L7.ctrl[1],zc+L7.ctrl[4]/2]}><boxGeometry args={[L7.ctrl[2],L7.ctrl[3],L7.ctrl[4]]}/><meshStandardMaterial color={on('power')?'#778c83':'#2b2c2b'} roughness={.5}/></mesh>
-   <mesh position={[cx+.005,-.326,zc+.0045]}><boxGeometry args={[.022,.01,.009]}/><meshStandardMaterial color="#1c1d1c" roughness={.6}/></mesh>
+   <mesh position={[cx+.005,L7.pclip[1],zc+.0045]}><boxGeometry args={[.022,.01,.009]}/><meshStandardMaterial color="#1c1d1c" roughness={.6}/></mesh>
    <Wire points={wires.cord} color="#ecece8" radius={.0031}/><Wire points={wires.leads} color="#c8322c"/><Wire points={wires.leads2} color="#c8322c"/><Wire points={wires.button} color="#2b2c2b" radius={.0009}/><Wire points={wires.dc} color="#2b2c2b"/>
   </Part></group>
   <group ref={cover}><Part id="cover" {...pick}>
