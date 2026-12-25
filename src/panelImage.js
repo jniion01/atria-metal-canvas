@@ -2,7 +2,7 @@ import {GRID} from './panelPatterns';
 // A photo → pixel picture. The crop is always the square zone of the panel; `style` decides what becomes a window.
 const C=GRID.cols,R=GRID.rows,K=4,W=C*K,H=R*K,B=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
 export const styles=[['silhouette','Силуэт','Светлое становится окнами. Для логотипов, знаков и контрастных фигур.'],['halftone','Растр','Полутона передаются плотностью окон, как в газетной печати. Для портретов и фото.'],['outline','Контур','Окна идут по границам формы. Лёгкий, линейный рисунок.'],['stripes','Полосы','Средние тона — через строку, светлое — сплошь. Графичный вариант фото.']];
-export const defaults={mode:'cut',hole:'dark',smooth:20,bridge:8,bridges:true,taps:[],style:'silhouette',level:50,contrast:100,zoom:100,x:0,y:0,invert:false,clean:true,fit:true};
+export const defaults={mode:'figure',hole:'figure',reach:16,details:true,flip:false,smooth:20,bridge:8,bridges:true,taps:[],style:'silhouette',level:50,contrast:100,zoom:100,x:0,y:0,invert:false,clean:true,fit:true};
 // The square of the source that lands on the panel, in image pixels.
 export function cropOf(image,{zoom,x,y}){const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height,side=Math.min(iw,ih)/(zoom/100);return {sx:(iw-side)/2+Math.abs(iw-side)/2*x/100,sy:(ih-side)/2+Math.abs(ih-side)/2*y/100,side}}
 // What surrounds the picture when it is smaller than the panel: the mean colour of its own edge. A transparent
@@ -49,6 +49,6 @@ export function autoParams(image,base=defaults){
  let sum=0,all=0;for(let v=0;v<256;v++){sum+=v*hist[v];all+=hist[v]}
  let best=0,cut=128,w0=0,s0=0;for(let v=0;v<256;v++){w0+=hist[v];if(!w0||w0===all)continue;s0+=v*hist[v];const m0=s0/w0,m1=(sum-s0)/(all-w0),between=w0*(all-w0)*(m0-m1)**2;if(between>best){best=between;cut=v}}
  for(let x=0;x<W;x++){edge+=lum(x)+lum((H-1)*W+x);n+=2}for(let y=0;y<H;y++){edge+=lum(y*W)+lum(y*W+W-1);n+=2}
- return {...p,level:Math.min(90,Math.max(10,Math.round(cut/255*100))),invert:edge/n>cut,hole:edge/n>cut?'dark':'light'};
+ return {...p,level:Math.min(90,Math.max(10,Math.round(cut/255*100))),invert:edge/n>cut,...(p.mode==='figure'?{hole:'figure',level:50}:{hole:edge/n>cut?'dark':'light'})};
 }
-export const examples=[['horse','Конь',{}],['knight-cups','Рыцарь кубков',{y:-55,zoom:112,hole:'light'}],['knight-swords','Рыцарь мечей',{y:-70,zoom:112,hole:'light'}],['cavalier','Королева мечей',{y:-80,zoom:115,hole:'light'}]];
+export const examples=[['horse','Конь',{}],['knight-wands','Рыцарь жезлов',{y:-50,zoom:112}],['knight-cups','Рыцарь кубков',{y:-50,zoom:112}],['knight-swords','Рыцарь мечей',{y:-70,zoom:112}]];

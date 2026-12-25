@@ -189,3 +189,6 @@ model-viewer[ar-status="session-started"] .ar-opts-live,model-viewer[ar-status="
 .cut-canvas{cursor:default}.cut-canvas.is-live{cursor:pointer;touch-action:manipulation}
 .cut-key{display:flex;flex-wrap:wrap;gap:6px 16px}.cut-key span{display:flex;align-items:center;gap:7px}.cut-key i{width:12px;height:12px;border:1px solid var(--ink)}
 .cut-key .is-hole{background:#eef1f4}.cut-key .is-sheet{background:#1f221d}.cut-key .is-bridge{height:3px;border:0;background:#d9a021}
+.cut-key .is-ink{background:repeating-linear-gradient(90deg,#141415 0 2px,#eef1f4 2px 4px)}
+.studio-mode button{padding:4px 6px;line-height:1.25}
+.studio-styles.is-three{grid-template-columns:repeat(3,1fr)}

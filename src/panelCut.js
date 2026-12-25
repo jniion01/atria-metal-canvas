@@ -5,7 +5,8 @@ import {cropOf,backdrop} from './panelImage';
 export const FIELD=[676,672];
 const PX=1.5,P=6,NX=Math.round(FIELD[0]/PX),NY=Math.round(FIELD[1]/PX),W=NX+2*P,H=NY+2*P,N=W*H,S=.1;
 // ATRIA's own working rules for a 3 mm composite sheet, preliminary until the first cut samples (mm, cm²).
-export const CUT_RULES={thin:6,slot:3,neck:15,held:60,longBridge:60,openWarn:.45,openFail:.65,smallSheet:4,smallHole:1.5};
+export const CUT_RULES={thin:6,slot:3,neck:15,held:60,longBridge:60,openWarn:.45,openFail:.65,smallSheet:16,smallHole:4};
+export const GRID_CUT={NX,NY,PX};
 const cm2=n=>n*PX*PX/100,toMm=k=>[(k%W-P+.5)*PX,((k/W|0)-P+.5)*PX];
 function blur(a,w,h,sigma){
  const r=Math.max(1,Math.round(Math.sqrt(4*sigma*sigma+1)/2-.5)),b=new Float32Array(a.length);
@@ -52,14 +53,17 @@ export function cutFromImage(image,p,quick=false){
  const c=document.createElement('canvas');c.width=NX;c.height=NY;const g=c.getContext('2d',{willReadFrequently:true}),{sx,sy,side}=cropOf(image,p);
  g.fillStyle=backdrop(image).css;g.fillRect(0,0,NX,NY);g.imageSmoothingQuality='high';g.drawImage(image,sx,sy,side,side,0,0,NX,NY);
  const d=g.getImageData(0,0,NX,NY).data,lum=new Float32Array(NX*NY);for(let k=0;k<NX*NY;k++)lum[k]=(.2126*d[k*4]+.7152*d[k*4+1]+.0722*d[k*4+2])/255;
- blur(lum,NX,NY,(1.2+p.smooth/100*9)/PX);
- const sign=p.hole==='dark'?-1:1,f=new Float32Array(N).fill(-S);
- for(let y=0;y<NY;y++)for(let x=0;x<NX;x++)f[(y+P)*W+x+P]=sign*(lum[y*NX+x]-p.level/100);
+ const level=p.level/100;return cutFromField(p.hole==='dark'?lum.map(v=>1-v):lum,p,quick,p.hole==='dark'?1-level:level);
+}
+// `a` — how much each cell wants to be an opening (0…1), `level` — where the line between opening and sheet runs.
+export function cutFromField(a,p,quick=false,level=.5){
+ blur(a,NX,NY,(1.2+p.smooth/100*9)/PX);const f=new Float32Array(N).fill(-S),taps=p.mode==='figure'?[]:p.taps;
+ for(let y=0;y<NY;y++)for(let x=0;x<NX;x++)f[(y+P)*W+x+P]=a[y*NX+x]-level;
  const solid=k=>f[k]<=0,open=k=>f[k]>0,force=(cells,to)=>cells.forEach(k=>{f[k]=to*Math.max(Math.abs(f[k]),1e-3)});
- if(p.clean){groups(open).list.forEach(o=>cm2(o.cells.length)<CUT_RULES.smallHole&&force(o.cells,-1));groups(solid,true).list.forEach(o=>!o.edge&&cm2(o.cells.length)<CUT_RULES.smallSheet&&force(o.cells,1))}
- if(p.taps.length){ // a tapped region changes sides: sheet ↔ opening
+ if(p.clean){groups(open).list.forEach(o=>cm2(o.cells.length)<(p.mode==='figure'?18:CUT_RULES.smallHole)&&force(o.cells,-1));groups(solid,true).list.forEach(o=>!o.edge&&cm2(o.cells.length)<CUT_RULES.smallSheet&&force(o.cells,1))}
+ if(taps.length){ // a tapped region changes sides: sheet ↔ opening
   const a=groups(open),b=groups(k=>solid(k)&&k%W>=P&&k%W<W-P&&k>=P*W&&k<N-P*W,true),odd=new Map();
-  p.taps.forEach(([x,y])=>{const k=(Math.min(NY-1,Math.max(0,Math.floor(y/PX)))+P)*W+Math.min(NX-1,Math.max(0,Math.floor(x/PX)))+P,set=a.label[k]>=0?a:b,o=set.list[set.label[k]];if(o)odd.set(o,!odd.get(o))});
+  taps.forEach(([x,y])=>{const k=(Math.min(NY-1,Math.max(0,Math.floor(y/PX)))+P)*W+Math.min(NX-1,Math.max(0,Math.floor(x/PX)))+P,set=a.label[k]>=0?a:b,o=set.list[set.label[k]];if(o)odd.set(o,!odd.get(o))});
   odd.forEach((on,o)=>on&&force(o.cells,f[o.cells[0]]>0?-1:1));
  }
  const bridges=[];
@@ -91,7 +95,7 @@ export function cutFromImage(image,p,quick=false){
  const long=bridges.filter(b=>Math.hypot(b[2]-b[0],b[3]-b[1])>CUT_RULES.longBridge),issues=[],add=(id,level,count=0)=>issues.push([id,level,count]);
  if(!polys.length)add('empty','fail');
  if(dropped.length)add('drop','fail',dropped.length);
- if(share>CUT_RULES.openFail)add('open','fail');else if(share>CUT_RULES.openWarn)add('open','warn');
+ if(p.mode==='figure'){if(share>.7)add('wide','warn')}else if(share>CUT_RULES.openFail)add('open','fail');else if(share>CUT_RULES.openWarn)add('open','warn');
  if(thin.length)add('thin','warn');if(held.length)add('held','warn',held.length);if(long.length)add('long','warn',long.length);if(slot.length)add('slot','note');
  return {polys,dropped,bridges,marks:{thin:thin.map(toMm),slot:slot.map(toMm),held:held.flatMap(o=>o.cells.filter(k=>k%2===0&&(k/W|0)%2===0)).map(toMm)},check:{open:Math.round(share*100),bridges:bridges.length,issues}};
 }
@@ -100,6 +104,7 @@ export const issueText={
  empty:['Отверстия нет','При таком пороге вырезать нечего. Сдвиньте порог яркости или выберите другой тон.'],
  drop:['Выпадет при резке','Этот кусок листа со всех сторон окружён отверстием и ничем не держится: после резки он выпадет. Включите мостики или нажмите на него, чтобы он тоже стал отверстием.'],
  open:['Вырезано много','Отверстие занимает большую часть поля, лицо теряет жёсткость. Уменьшите рисунок или выберите другой тон.'],
+ wide:['Большой проём','Лицо превращается в рамку, и акрил виден почти целиком. Проверьте на образце, не прогибается ли лист акрила 3 мм.'],
  thin:['Тонкий лист',`Есть полоски листа уже ${CUT_RULES.thin} мм: их легко погнуть или сломать. Добавьте сглаживание.`],
  held:['Крупная часть на узких мостиках',`Большой кусок листа держится на перемычках уже ${CUT_RULES.neck} мм и может пружинить. Сделайте мостики шире.`],
  long:['Длинный мостик',`Мостик длиннее ${CUT_RULES.longBridge} мм будет заметен и мягок. Сделайте его шире или уменьшите просвет.`],
