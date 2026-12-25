@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {createARAsset} from './arAsset';
+import {createARAsset,createSwitchableAsset} from './arAsset';
 import {configurationLink} from './arState';
 import {createFormatAsset} from './arOffscreen';
 import {isAppleMobile,quickLookURL,observeARAvailability,probeWebAR,webARHelp,chromeIntent} from './arPlatform';
@@ -8,7 +8,7 @@ import {Icon} from './Icons';
 // Preserve a working reload action even if the user closes and reopens this modal.
 let needsARReload=false;
 const sizes=[['a3','А3','29,7 × 42 см'],['large','100 × 150','100 × 150 см']];
-const finishes=[['mirror','Зеркало'],['worn','Потёртый'],['brushed','Риски']],lights=[[0,'Выкл'],[.2,'Ночной'],[.6,'Средний'],[1,'Полный']];
+const finishes=[['mirror','Зеркало'],['worn','Потёртый'],['brushed','Риски']],finishNames={mirror:'зеркало',worn:'потёртый',brushed:'риски'},lights=[[0,'Выкл'],[.2,'Ночной'],[.6,'Средний'],[1,'Полный']];
 const nativeIcon='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#f6f7ef" stroke-width="1.4"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M7 9l5-3 5 3v6l-5 3-5-3zM7 9l5 3 5-3m-5 3v6"/></svg>');
 
 export default function ARPreview({modelSource,modelProps,config,onClose,onFormatChange,unavailable,finish,light,onFinish,onLight}){
@@ -74,6 +74,27 @@ export default function ARPreview({modelSource,modelProps,config,onClose,onForma
  },[finish,light,dimmable,ios,modelSource,size]);
  const row=(label,items,value,set)=><div className="ar-opt" role="group" aria-label={label} style={{gridTemplateColumns:`repeat(${items.length},1fr)`}}>{items.map(([id,text])=><button key={id} type="button" aria-pressed={value===id} className={value===id?'active':''} disabled={busy&&value!==id} onClick={()=>value!==id&&set?.(id)}>{text}</button>)}</div>;
  const lampSwitch=extra=>!dimmable?null:<div className={'ar-opts'+(extra?' '+extra:'')}>{acp&&row('Покрытие',finishes,finish,onFinish)}{row('Свечение',lights,light,onLight)}{busy&&<span className="ar-opt-busy" role="status"><span className="ar-spinner" aria-hidden="true"/>Обновляем модель…</span>}</div>;
+ // iPhone, composite lamp: two experimental ways to switch inside Quick Look, offered side by side.
+ // 1 — a USDZ with tap behaviours: tags under the lamp cycle the finish and the glow.
+ // 2 — Quick Look's own banner button: it returns here, the next finish is exported and reopened.
+ const [tapAsset,setTapAsset]=useState(null),again=useRef(false),bannerLink=useRef(),latest=useRef({});
+ latest.current={finish,onFinish};
+ useEffect(()=>{
+  if(!ios||!acp||!asset)return;
+  let active=true,made;const source=modelSource.current?.();if(!source)return;
+  createSwitchableAsset(source,{finish,light}).then(r=>{made=r.url;if(active)setTapAsset(r);else URL.revokeObjectURL(r.url)}).catch(()=>active&&setTapAsset(null));
+  return()=>{active=false;if(made)URL.revokeObjectURL(made)};
+ },[ios,acp,asset,finish,light,modelSource]);
+ const bannerRef=el=>{
+  bannerLink.current=el;if(!el||el.dataset.bound)return;el.dataset.bound='1';
+  el.addEventListener('message',e=>{
+   if(e.data!=='_apple_ar_quicklook_button_tapped')return;
+   const order=finishes.map(f=>f[0]),next=order[(order.indexOf(latest.current.finish)+1)%order.length];
+   again.current=true;latest.current.onFinish?.(next);
+  },false);
+  // Reopen by itself once the next finish has been exported (the link is recreated for each asset).
+  if(again.current){again.current=false;setTimeout(()=>el.click(),350)}
+ };
  const hasAsset=!!asset;
  useEffect(()=>{
   const el=viewer.current;if(ios||!el||!hasAsset||!viewerDefined)return;
@@ -118,6 +139,11 @@ export default function ARPreview({modelSource,modelProps,config,onClose,onForma
    {ios&&<p className="ar-note">Если примерка не открылась во встроенном браузере, откройте эту страницу в Safari.</p>}
    {!supported&&!ios&&!error&&!failed&&<p className="ar-unsupported" role="status" data-capability={capability}>{webARHelp(capability,android)}</p>}
    {ios&&asset&&!error?<a key={asset.url} className="primary-action ar-native-action" rel="ar" href={quickLookURL(asset.url)} download="atria.usdz" aria-label="Открыть камеру и примерить" data-label="Открыть камеру и примерить" onClick={()=>setNative(true)}><img src={nativeIcon} alt=""/></a>:failed||error||blocked?<a className="primary-action ar-retry" href={pageURL} target="_top">Перезагрузить и попробовать<Icon name="arrow"/></a>:<button className="primary-action ar-launch" disabled={!ready||!supported||status==='launching'} onClick={launch}>{!ready?'Подготовка модели…':status==='launching'?'Запускаем камеру…':!supported?'Проверяем AR…':'Включить камеру и примерить'}<Icon name="ar"/></button>}
+   {ios&&acp&&asset&&!error&&<div className="ar-tests"><span className="small-label">ДВА ПРОБНЫХ СПОСОБА ПЕРЕКЛЮЧЕНИЯ В КАМЕРЕ</span>
+    {tapAsset?<a key={tapAsset.url} className="primary-action ar-native-action ar-test" rel="ar" href={quickLookURL(tapAsset.url)} download="atria-tap.usdz" aria-label="Способ 1: метки под светильником" data-label="Способ 1 · метки под светильником" onClick={()=>setNative(true)}><img src={nativeIcon} alt=""/></a>:<span className="ar-opt-busy"><span className="ar-spinner" aria-hidden="true"/>Готовим способ 1…</span>}
+    <a key={'b'+asset.url} ref={bannerRef} className="primary-action ar-native-action ar-test" rel="ar" href={quickLookURL(asset.url)+'&callToAction='+encodeURIComponent('Сменить покрытие')+'&checkoutTitle='+encodeURIComponent('ATRIA L1 · композит')+'&checkoutSubtitle='+encodeURIComponent('Покрытие: '+finishNames[finish])} download="atria.usdz" aria-label="Способ 2: кнопка внизу" data-label="Способ 2 · кнопка «Сменить покрытие»" onClick={()=>setNative(true)}><img src={nativeIcon} alt=""/></a>
+    <p className="ar-note">Способ 1: под светильником на стене две метки — коснитесь «Покрытие» или «Свет», чтобы переключить. Способ 2: внизу экрана кнопка «Сменить покрытие» — просмотр закроется и сам откроется со следующим покрытием, светильник нужно будет поставить на стену заново.</p>
+   </div>}
    {android&&(blocked||failed)&&<a className="ar-share ar-open-chrome" href={chromeIntent(pageURL)}>Открыть в Chrome<Icon name="arrow"/></a>}
    {android&&blocked&&<a className="ar-share" href="https://play.google.com/store/apps/details?id=com.google.ar.core" target="_blank" rel="noopener noreferrer">Проверить сервисы Google Play для AR<Icon name="arrow"/></a>}
    {copyFallback&&<input className="ar-copy-url" aria-label="Ссылка на конфигурацию" readOnly value={pageURL} onFocus={e=>e.target.select()}/>}

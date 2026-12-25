@@ -5,6 +5,7 @@ import {lampFront,starSlit,glowTexture} from './Lamp';
 import {lampStages} from './lampStages';
 import {Part,Wire,Alu,Zinc,hi} from './LampReal';
 import {ACP} from './lampAcp';
+import {skinParams} from './acpFinish';
 // ATRIA L1-1000 in aluminium composite, 300 × 1000 × 65 mm. One routed-and-folded 3 mm sheet
 // (0.3 mm skins, dark core) makes the face and four walls. A glued 10 × 10 bar frame carries
 // the recessed 2 mm aluminium back panel; the opal sheet sits between two glued rails under
@@ -33,24 +34,7 @@ function panelGeometry(){
  A.screws.forEach(([x,y])=>round(x,y,.0018));A.pull.forEach(([x,y])=>round(x,y,.00165));
  return new THREE.ExtrudeGeometry(s,{depth:A.pt,bevelEnabled:false,curveSegments:16});
 }
-// Three factory finishes of the decorative skin. The roughness maps are drawn once: long strokes along the
-// lamp for the brushed sheet, short random scuffs for the worn one; the mirror sheet has none.
-const maps={};
-function finishMap(kind){
- if(maps[kind])return maps[kind];
- const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');let seed=kind==='brushed'?7:19;
- const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
- x.fillStyle=kind==='brushed'?'#9a9a9a':'#707070';x.fillRect(0,0,512,512);
- if(kind==='brushed')for(let i=0;i<2600;i++){const px=rnd()*512,py=rnd()*512,l=120+rnd()*380,v=Math.round(70+rnd()*185);x.strokeStyle=`rgba(${v},${v},${v},${.25+rnd()*.5})`;x.lineWidth=.4+rnd()*.9;x.beginPath();x.moveTo(px,py);x.lineTo(px+(rnd()-.5)*1.5,py+l);x.stroke()}
- else{for(let i=0;i<1400;i++){const px=rnd()*512,py=rnd()*512,a=rnd()*Math.PI,l=6+rnd()*46,v=Math.round(120+rnd()*135);x.strokeStyle=`rgba(${v},${v},${v},${.15+rnd()*.35})`;x.lineWidth=.3+rnd()*.6;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke()}
-  for(let i=0;i<60;i++){const g=x.createRadialGradient(0,0,0,0,0,30+rnd()*60);g.addColorStop(0,'rgba(200,200,200,.07)');g.addColorStop(1,'rgba(200,200,200,0)');x.save();x.translate(rnd()*512,rnd()*512);x.fillStyle=g;x.fillRect(-90,-90,180,180);x.restore()}}
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);t.anisotropy=8;return maps[kind]=t;
-}
-const Skin=({on,finish})=>finish==='mirror'
- ?<meshPhysicalMaterial key="m" color="#e9ebec" metalness={1} roughness={.035} envMapIntensity={1.35} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06}/>
- :finish==='worn'
- ?<meshPhysicalMaterial key="w" color="#dcdedf" metalness={1} roughness={.3} roughnessMap={finishMap('worn')} envMapIntensity={1.15} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06}/>
- :<meshPhysicalMaterial key="b" color="#d2d4d5" metalness={1} roughness={.62} roughnessMap={finishMap('brushed')} anisotropy={.75} anisotropyRotation={Math.PI/2} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06}/>;
+const Skin=({on,finish})=><meshPhysicalMaterial key={finish} {...skinParams(finish)} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06} userData={{skin:true}}/>;
 const Core=({on})=><meshStandardMaterial color={on?'#3d4a4a':'#303336'} roughness={.88} side={THREE.DoubleSide}/>;
 const Black=()=><meshStandardMaterial color="#1c1d1c" roughness={.85}/>;
 export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady,lampLight=1,onLampButton,finish='brushed',touch=false}){
@@ -86,7 +70,7 @@ export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady
  const head=(x,y,z,r,len,key,mat)=><mesh key={key} position={[x,y,z]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[r,r,len,16]}/>{mat}</mesh>;
  const sk=<Skin on={on('shell')} finish={finish}/>,co=<Core on={on('shell')}/>,al=<Alu on={on('frame')}/>;
  return <group ref={root}>
-  <group ref={shell}>
+  <group ref={shell} name="Shell">
    <Part id="shell" {...pick}>
     {/* face: decorative skin, core, inner skin — the 3 mm edge of the star shows all three */}
     <mesh geometry={geo.front} dispose={null} position={[0,0,f]} castShadow receiveShadow>{sk}</mesh>
@@ -127,8 +111,8 @@ export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady
    </group>
    <mesh ref={halo} position={[0,0,f+.0006]} userData={{arSkip:true}} renderOrder={3}><planeGeometry args={[w,h]}/><meshBasicMaterial map={geo.glow} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false}/></mesh>
   </group>
-  <group ref={acrylic}><Part id="diffuser" {...pick}>
-   <mesh position={[0,0,zb-A.acrylic[2]/2-.0001]}><boxGeometry args={A.acrylic}/><meshStandardMaterial color={on('diffuser')?'#dff0ea':'#f1f4f8'} roughness={.92} emissive={A.glow} emissiveIntensity={1.9*lampLight} userData={{glow:true}}/></mesh>
+  <group ref={acrylic} name="Acrylic"><Part id="diffuser" {...pick}>
+   <mesh position={[0,0,zb-A.acrylic[2]/2-.0001]}><boxGeometry args={A.acrylic}/><meshStandardMaterial color={on('diffuser')?'#dff0ea':'#f1f4f8'} roughness={.92} emissive={A.glow} emissiveIntensity={1.9*lampLight} userData={{glow:true,dim:1.9}}/></mesh>
   </Part></group>
   <group ref={clamps}><Part id="diffuser" {...pick}>{[-1,1].flatMap(s=>A.clampY.map(y=><React.Fragment key={`${s}${y}`}>
    {box(s*A.clampX,y,zcl,A.clamp,'c',<Alu on={on('diffuser')}/>)}

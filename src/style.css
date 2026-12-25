@@ -110,3 +110,7 @@ model-viewer[ar-status="session-started"] .ar-size-live,model-viewer[ar-status="
 model-viewer[ar-status="session-started"] .ar-opts-live,model-viewer[ar-status="object-placed"] .ar-opts-live{position:absolute;display:grid;left:50%;transform:translateX(-50%);bottom:max(28px,calc(env(safe-area-inset-bottom) + 16px));width:min(340px,calc(100% - 32px));margin:0}
 .ar-opts-live .ar-opt{background:#f8f8f5;border-color:#fff;box-shadow:0 6px 24px #0003}.ar-opts-live .ar-opt button{color:#20211f}.ar-opts-live .ar-opt button.active{background:#20211f;color:#f8f8f5}
 .ar-opts-live .ar-opt-busy{color:#20211f;background:#f8f8f5;border-radius:20px;padding:6px 10px;justify-self:center}
+
+.ar-tests{display:grid;gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.ar-info .ar-tests .primary-action{margin-top:0;background:transparent;color:var(--ink);border:1px solid var(--ink)}
+.ar-tests .ar-native-action img{filter:invert(1)}:root[data-theme=dark] .ar-tests .ar-native-action img{filter:none}
