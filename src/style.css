@@ -183,3 +183,9 @@ model-viewer[ar-status="session-started"] .ar-opts-live,model-viewer[ar-status="
 .studio-examples img{display:block;width:100%;aspect-ratio:1;object-fit:cover}.studio-examples span{padding:0 6px}
 .pixel-chip,.pixel-seg,.pixel-seg button,.pixel-fix{border-radius:0}.pixel-chip-main{border-color:var(--ink)}
 .pixel-issue-head i{border-radius:0}.pixel-check header i{border-radius:0}
+
+.studio-mode{width:100%}.studio-mode button{flex:1;min-height:38px}.studio-label{font-size:12px}
+.studio-examples>div{grid-template-columns:repeat(4,1fr)}
+.cut-canvas{cursor:default}.cut-canvas.is-live{cursor:pointer;touch-action:manipulation}
+.cut-key{display:flex;flex-wrap:wrap;gap:6px 16px}.cut-key span{display:flex;align-items:center;gap:7px}.cut-key i{width:12px;height:12px;border:1px solid var(--ink)}
+.cut-key .is-hole{background:#eef1f4}.cut-key .is-sheet{background:#1f221d}.cut-key .is-bridge{height:3px;border:0;background:#d9a021}

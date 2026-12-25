@@ -16,7 +16,7 @@ import {skinParams} from './acpFinish';
 function pixelGlow(A,bits){
  const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d'),k=1024/A.h,[hw,hh]=GRID.hole;
  x.fillStyle='#000';x.fillRect(0,0,1024,1024);x.shadowColor='#9fc2ff';x.shadowOffsetY=4000;
- for(const [blur,alpha] of [[34,.5],[12,.55]]){x.shadowBlur=blur;x.globalAlpha=alpha;x.beginPath();pixelCentres(bits).forEach(([px,py])=>x.rect(512+(px-hw/2)*k,512-(py+hh/2)*k-4000,hw*k,hh*k));x.fill()}
+ for(const [blur,alpha] of [[34,.5],[12,.55]]){x.shadowBlur=blur;x.globalAlpha=alpha;x.beginPath();if(bits.cut)bits.cut.forEach(o=>{o.forEach(([px,py],i)=>x[i?'lineTo':'moveTo'](512+px*k,512-py*k-4000));x.closePath()});else pixelCentres(bits).forEach(([px,py])=>x.rect(512+(px-hw/2)*k,512-(py+hh/2)*k-4000,hw*k,hh*k));x.fill()}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 // One model, two products: the L1 night light (a star) and the 800 × 800 panel (a pixel picture).
@@ -24,7 +24,8 @@ function make(A,panel){
 // Face layer: outline inset by e, the star cut through.
 function faceLayer(e,t,bits){
  const w=A.w-2*e,h=A.h-2*e,s=new THREE.Shape();s.moveTo(-w/2,-h/2);s.lineTo(w/2,-h/2);s.lineTo(w/2,h/2);s.lineTo(-w/2,h/2);s.closePath();
- if(panel){const [hw,hh]=GRID.hole;pixelCentres(bits).forEach(([x,y])=>{const p=new THREE.Path();p.moveTo(x-hw/2,y-hh/2);p.lineTo(x+hw/2,y-hh/2);p.lineTo(x+hw/2,y+hh/2);p.lineTo(x-hw/2,y+hh/2);p.closePath();s.holes.push(p)})}
+ if(panel&&bits.cut)bits.cut.forEach(o=>{const p=new THREE.Path();o.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));p.closePath();s.holes.push(p)});
+ else if(panel){const [hw,hh]=GRID.hole;pixelCentres(bits).forEach(([x,y])=>{const p=new THREE.Path();p.moveTo(x-hw/2,y-hh/2);p.lineTo(x+hw/2,y-hh/2);p.lineTo(x+hw/2,y+hh/2);p.lineTo(x-hw/2,y+hh/2);p.closePath();s.holes.push(p)})}
  else s.holes.push(starSlit(A.w,A.h));
  const g=new THREE.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:panel?1:40});g.translate(0,0,-t);return g;
 }
