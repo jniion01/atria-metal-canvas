@@ -12,14 +12,3 @@ export function pixelCentres(rows){
  const out=[];for(let j=0;j<GRID.rows;j++)for(let i=0;i<GRID.cols;i++)if(getPixel(rows,i,j))out.push([(i-(GRID.cols-1)/2)*GRID.cell[0],((GRID.rows-1)/2-j)*GRID.cell[1]]);return out;
 }
 export const validRows=rows=>Array.isArray(rows)&&rows.length===GRID.rows&&rows.every(r=>Number.isInteger(r)&&r>=0&&r<2**GRID.cols);
-// A photo or drawing → pixels: scaled onto the grid, a pixel is lit where the image is brighter than the threshold.
-export function rowsFromImage(image,threshold=.5,invert=false){
- const c=document.createElement('canvas');c.width=GRID.cols;c.height=GRID.rows;const x=c.getContext('2d',{willReadFrequently:true});
- x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
- const iw=image.width,ih=image.height;
- // cover the square zone: the grid is 26 × 42 cells of 26 × 16 mm, close to a square
- const side=Math.min(iw,ih);x.imageSmoothingQuality='high';x.drawImage(image,(iw-side)/2,(ih-side)/2,side,side,0,0,c.width,c.height);
- const d=x.getImageData(0,0,c.width,c.height).data,rows=[];
- for(let j=0;j<GRID.rows;j++){let v=0;for(let i=0;i<GRID.cols;i++){const k=(j*GRID.cols+i)*4,l=(.2126*d[k]+.7152*d[k+1]+.0722*d[k+2])/255*(d[k+3]/255);if((l>threshold)!==invert)v|=1<<(GRID.cols-1-i)}rows.push(v>>>0)}
- return rows;
-}

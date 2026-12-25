@@ -52,7 +52,7 @@ export function addRibs(rows){
 }
 export function addBridges(rows){
  const g=grid(rows);
- for(let pass=0;pass<40;pass++){
+ for(let pass=0;pass<600;pass++){
   const {groups,supported}=islands(g);if(!groups.length)break;
   // Shortest way from the island through windows to supported sheet (or to the margin outside the grid).
   const from=new Int32Array(C*R).fill(-2),queue=[...groups[0]];groups[0].forEach(k=>{from[k]=-1});let end=-1;
