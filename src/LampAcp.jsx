@@ -5,17 +5,28 @@ import {lampFront,starSlit,glowTexture} from './Lamp';
 import {lampStages} from './lampStages';
 import {Part,Wire,Alu,Zinc,hi} from './LampReal';
 import {ACP} from './lampAcp';
+import {PANEL} from './panelAcp';
+import {GRID,pixelCentres} from './panelPatterns';
 import {skinParams} from './acpFinish';
 // ATRIA L1-1000 in aluminium composite, 300 × 1000 × 65 mm. One routed-and-folded 3 mm sheet
 // (0.3 mm skins, dark core) makes the face and four walls. A glued 10 × 10 bar frame carries
 // the recessed 2 mm aluminium back panel; the opal sheet sits between two glued rails under
 // screwed clamps. Every size comes from lampAcp.js (generated from the engineering parameters).
-const A=ACP;
+// Bloom round the pixel windows of the light panel, drawn like the star's glow: only the blurred shadow lands on the canvas.
+function pixelGlow(A,bits){
+ const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d'),k=1024/A.h,[hw,hh]=GRID.hole;
+ x.fillStyle='#000';x.fillRect(0,0,1024,1024);x.shadowColor='#9fc2ff';x.shadowOffsetY=4000;
+ for(const [blur,alpha] of [[34,.5],[12,.55]]){x.shadowBlur=blur;x.globalAlpha=alpha;x.beginPath();pixelCentres(bits).forEach(([px,py])=>x.rect(512+(px-hw/2)*k,512-(py+hh/2)*k-4000,hw*k,hh*k));x.fill()}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+// One model, two products: the L1 night light (a star) and the 800 × 800 panel (a pixel picture).
+function make(A,panel){
 // Face layer: outline inset by e, the star cut through.
-function faceLayer(e,t){
+function faceLayer(e,t,bits){
  const w=A.w-2*e,h=A.h-2*e,s=new THREE.Shape();s.moveTo(-w/2,-h/2);s.lineTo(w/2,-h/2);s.lineTo(w/2,h/2);s.lineTo(-w/2,h/2);s.closePath();
- s.holes.push(starSlit(A.w,A.h));
- const g=new THREE.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:40});g.translate(0,0,-t);return g;
+ if(panel){const [hw,hh]=GRID.hole;pixelCentres(bits).forEach(([x,y])=>{const p=new THREE.Path();p.moveTo(x-hw/2,y-hh/2);p.lineTo(x+hw/2,y-hh/2);p.lineTo(x+hw/2,y+hh/2);p.lineTo(x-hw/2,y+hh/2);p.closePath();s.holes.push(p)})}
+ else s.holes.push(starSlit(A.w,A.h));
+ const g=new THREE.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:panel?1:40});g.translate(0,0,-t);return g;
 }
 // Bottom-wall layer with the cord and button holes. It hangs from its position: width along x,
 // len backwards along −z, thickness downwards along −y. zf — its front edge in model z.
@@ -37,17 +48,17 @@ function panelGeometry(){
 const Skin=({on,finish})=><meshPhysicalMaterial key={finish} {...skinParams(finish)} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06} userData={{skin:true}}/>;
 const Core=({on})=><meshStandardMaterial color={on?'#3d4a4a':'#303336'} roughness={.88} side={THREE.DoubleSide}/>;
 const Black=()=><meshStandardMaterial color="#1c1d1c" roughness={.85}/>;
-export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady,lampLight=1,onLampButton,finish='brushed',touch=false}){
+function Model({mode,explode,selected,onSelect,motion,onModelReady,lampLight=1,onLampButton,finish='brushed',touch=false,bits}){
  const root=useRef(),shell=useRef(),clamps=useRef(),acrylic=useRef(),light=useRef(),power=useRef(),cover=useRef(),fix=useRef(),wall=useRef(),halo=useRef();
  const {invalidate,gl}=useThree();
  const {w,h,depth,ta,skin,pt,bar}=A,f=lampFront,zc=f-depth,zp=zc+pt,zg=zp+A.gasket,core=ta-2*skin,inner=depth-ta,zb=f-ta; // zp — inner face of the panel, zb — back of the face
- const geo=useMemo(()=>({front:faceLayer(0,skin),mid:faceLayer(skin,core),back:faceLayer(skin,skin),
+ const geo=useMemo(()=>({front:faceLayer(0,skin,bits),mid:faceLayer(skin,core,bits),back:faceLayer(skin,skin,bits),
   bOut:bottomLayer(w-2*skin,depth-skin,skin,f-skin,f),bCore:bottomLayer(w-2*(ta-skin),inner,core,zb,f),bIn:bottomLayer(w-2*ta,inner,skin,zb,f),
-  panel:panelGeometry(),glow:glowTexture(w,h)}),[]);
- const wires=useMemo(()=>{const c=A.cordX,zx=f-A.cordZ,X=-A.zoneX-.004,yt=A.strip/2+.014,yb=-A.zoneY-.004,[ex,ey,,eh]=A.ctrl,[,ry,,rh]=A.rk1;return {
+  panel:panelGeometry(),glow:panel?pixelGlow(A,bits):glowTexture(w,h)}),[bits]);
+ const wires=useMemo(()=>{const c=A.cordX,zx=f-A.cordZ,X=-A.zoneX-.004,yt=A.strip/2+.014,yb=-A.zoneY-.004,[ex,ey,,eh]=A.ctrl,[,ry,,rh]=A.rk1,lines=A.lines||[-A.lineX,A.lineX],l0=lines[0],l1=lines[lines.length-1];return {
   cord:[[A.colX,ry-rh/2,zp+.004],[A.colX,A.pclip[1]+.008,zp+.0035],[A.colX+.012,A.pclip[1],zp+.0035],[A.pclip[0],A.pclip[1],zp+.0035],[c-.012,A.pclip[1],zp+.004],[c,A.pclip[1]-.006,zp+.008],[c,-A.iy+.016,zp+.022],[c,-h/2+.012,zx],[c,-h/2-.004,zx],[c,-h/2-.02,zc-.003],[c,-h/2-.3,zc-.0035]],
-  leads:[[ex,ey+eh/2,zp+.003],[X,ey+eh/2+.015,zp+.002],[X,yt,zp+.002],[A.lineX,yt,zp+.002],[A.lineX,A.strip/2,zp+.002]],
-  leads2:[[-A.lineX,yt,zp+.002],[-A.lineX,A.strip/2,zp+.002]],
+  leads:[[ex,ey+eh/2,zp+.003],[X,ey+eh/2+.015,zp+.002],[X,yt,zp+.002],[l1,yt,zp+.002],[l1,A.strip/2,zp+.002]],
+  leads2:[[l0,yt,zp+.002],[l0,A.strip/2,zp+.002]],
   button:[[ex,ey-eh/2,zp+.003],[X,ey-eh/2-.01,zp+.002],[X,yb,zp+.002],[A.buttonX,yb,zp+.004],[A.buttonX,-A.iy+.018,zp+.02],[A.buttonX,-h/2+.02,f-A.buttonZ]],
   dc:[[A.psu[0],A.psu[1]+A.psu[3]/2,zp+.01],[A.rk2[0],A.rk2[1]-A.rk2[3]/2,zp+.008]]}},[]);
  useEffect(()=>()=>{Object.values(geo).forEach(g=>g.dispose())},[geo]);
@@ -118,7 +129,7 @@ export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady
    {box(s*A.clampX,y,zcl,A.clamp,'c',<Alu on={on('diffuser')}/>)}
    {head(s*A.clampScrewX,y,zcl-A.clamp[2]/2-.0002,.0028,.0006,'h',<Zinc on={on('diffuser')}/>)}
   </React.Fragment>))}</Part></group>
-  <group ref={light}><Part id="light" {...pick}>{[-1,1].map(s=><mesh key={s} position={[s*A.lineX,0,zp+.0009]}><boxGeometry args={[.008,A.strip,.0018]}/><meshStandardMaterial color="#fffdf2" roughness={.6} emissive={A.glow} emissiveIntensity={1.6*lampLight} userData={{glow:true}}/></mesh>)}</Part></group>
+  <group ref={light}><Part id="light" {...pick}>{(A.lines||[-A.lineX,A.lineX]).map(x=><mesh key={x} position={[x,0,zp+.0009]}><boxGeometry args={[.008,A.strip,.0018]}/><meshStandardMaterial color="#fffdf2" roughness={.6} emissive={A.glow} emissiveIntensity={1.6*lampLight} userData={{glow:true}}/></mesh>)}</Part></group>
   <group ref={power}><Part id="power" {...pick}>
    {[A.psu,A.rk1,A.rk2].map(([x,y,a,b,c],i)=><mesh key={i} castShadow position={[x,y,zp+c/2]}><boxGeometry args={[a,b,c]}/><meshStandardMaterial color={on('power')?'#a9c1b7':'#ecece8'} roughness={.6}/></mesh>)}
    <mesh position={[A.ctrl[0],A.ctrl[1],zp+A.ctrl[4]/2]}><boxGeometry args={[A.ctrl[2],A.ctrl[3],A.ctrl[4]]}/><meshStandardMaterial color={on('power')?'#778c83':'#2b2c2b'} roughness={.5}/></mesh>
@@ -143,3 +154,6 @@ export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady
   </group>)}</Part></group>
  </group>;
 }
+return Model;
+}
+export const AcpLampModel=make(ACP,false),AcpPanelModel=make(PANEL,true);

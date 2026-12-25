@@ -13,8 +13,8 @@ const nativeIcon='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://ww
 
 export default function ARPreview({modelSource,modelProps,config,onClose,onFormatChange,unavailable,finish,light,onFinish,onLight}){
  const viewer=useRef(),dialog=useRef();
- const single=config.construction==='lamp'||config.construction==='lamp2'||config.construction==='lamp3'||config.construction==='lamp4'||config.construction==='lamp5';
- const initialFormat=useRef(config.construction==='lamp4'?'lamp8':config.construction==='lamp3'?'lamp7':single?'lamp':config.format==='large'?'large':'a3').current,buildProps=useRef(modelProps).current,urls=useRef([]);
+ const single=config.construction==='lamp'||config.construction==='lamp2'||config.construction==='lamp3'||config.construction==='lamp4'||config.construction==='lamp5'||config.construction==='lamp6';
+ const initialFormat=useRef(config.construction==='lamp6'?'panel8':config.construction==='lamp4'?'lamp8':config.construction==='lamp3'?'lamp7':single?'lamp':config.format==='large'?'large':'a3').current,buildProps=useRef(modelProps).current,urls=useRef([]);
  const [assets,setAssets]=useState({}),[size,setSize]=useState(initialFormat),[sizeError,setSizeError]=useState(false),asset=assets[size];
  const [ready,setReady]=useState(false),[supported,setSupported]=useState(false);
  const [status,setStatus]=useState(()=>needsARReload?'failed':'not-presenting'),[error,setError]=useState('');
@@ -56,7 +56,7 @@ export default function ARPreview({modelSource,modelProps,config,onClose,onForma
  // Night lights: the finish and the glow are changed on the real model behind this dialog, then the
  // asset is exported again and swapped — also inside a running AR session. Timers, not animation
  // frames: the page's requestAnimationFrame is paused while an immersive session is running.
- const acp=config.construction==='lamp5',dimmable=acp||config.construction==='lamp2'||config.construction==='lamp3'||config.construction==='lamp4';
+ const acp5=config.construction==='lamp5',acp=acp5||config.construction==='lamp6',dimmable=acp||config.construction==='lamp2'||config.construction==='lamp3'||config.construction==='lamp4';
  const [busy,setBusy]=useState(false),variant=useRef(finish+'|'+light);
  useEffect(()=>{
   const now=finish+'|'+light;if(variant.current===now||!dimmable)return;variant.current=now;
@@ -80,11 +80,11 @@ export default function ARPreview({modelSource,modelProps,config,onClose,onForma
  const [tapAsset,setTapAsset]=useState(null),again=useRef(false),bannerLink=useRef(),latest=useRef({});
  latest.current={finish,onFinish};
  useEffect(()=>{
-  if(!ios||!acp||!asset)return;
+  if(!ios||!acp5||!asset)return;
   let active=true,made;const source=modelSource.current?.();if(!source)return;
   createSwitchableAsset(source,{finish,light}).then(r=>{made=r.url;if(active)setTapAsset(r);else URL.revokeObjectURL(r.url)}).catch(()=>active&&setTapAsset(null));
   return()=>{active=false;if(made)URL.revokeObjectURL(made)};
- },[ios,acp,asset,finish,light,modelSource]);
+ },[ios,acp5,asset,finish,light,modelSource]);
  const bannerRef=el=>{
   bannerLink.current=el;if(!el||el.dataset.bound)return;el.dataset.bound='1';
   el.addEventListener('message',e=>{
@@ -130,7 +130,7 @@ export default function ARPreview({modelSource,modelProps,config,onClose,onForma
   <div className="ar-info">
    {sizeSwitch()}
    {lampSwitch()}
-   <div className="ar-dimensions"><span>{config.construction==='lamp4'?'Ночник · 24 × 80 × 4,8 см':config.construction==='lamp3'?'Ночник · 21 × 70 × 4,2 см':config.construction==='lamp5'?'Ночник · 30 × 100 × 6,5 см':single?'Ночник · 30 × 100 × 7 см':'Изображение · '+sizes.find(s=>s[0]===size)[2]}</span>{asset&&<span>Снаружи · {(asset.size[0]*100).toFixed(1)} × {(asset.size[1]*100).toFixed(1)} см</span>}</div>
+   <div className="ar-dimensions"><span>{config.construction==='lamp4'?'Ночник · 24 × 80 × 4,8 см':config.construction==='lamp3'?'Ночник · 21 × 70 × 4,2 см':config.construction==='lamp6'?'Панель · 80 × 80 × 6,5 см':config.construction==='lamp5'?'Ночник · 30 × 100 × 6,5 см':single?'Ночник · 30 × 100 × 7 см':'Изображение · '+sizes.find(s=>s[0]===size)[2]}</span>{asset&&<span>Снаружи · {(asset.size[0]*100).toFixed(1)} × {(asset.size[1]*100).toFixed(1)} см</span>}</div>
    <p>{ios?'В Quick Look выберите «AR» и направьте камеру на стену. Дождитесь распознавания поверхности, затем сдвиньте объект в нужное место.'+(dimmable?(acp?' Покрытие и свечение выбираются здесь, до запуска камеры: чтобы сменить их, закройте просмотр и выберите снова.':' Свечение выбирается здесь, до запуска камеры.'):''):'Наведите камеру на стену и медленно перемещайте телефон. После размещения объект можно двигать одним пальцем'+(dimmable?(acp?', а покрытие и свечение — менять кнопками внизу экрана.':', а свечение — менять кнопками внизу экрана.'):single?'.':', а размер — менять кнопками внизу экрана.')}</p>
    <p className="ar-note">Нужны свет и заметная фактура стены. Размер зафиксирован; точность привязки зависит от камеры и отслеживания.</p>
    {error&&<p role="alert" className="ar-error">{error}</p>}
@@ -139,7 +139,7 @@ export default function ARPreview({modelSource,modelProps,config,onClose,onForma
    {ios&&<p className="ar-note">Если примерка не открылась во встроенном браузере, откройте эту страницу в Safari.</p>}
    {!supported&&!ios&&!error&&!failed&&<p className="ar-unsupported" role="status" data-capability={capability}>{webARHelp(capability,android)}</p>}
    {ios&&asset&&!error?<a key={asset.url} className="primary-action ar-native-action" rel="ar" href={quickLookURL(asset.url)} download="atria.usdz" aria-label="Открыть камеру и примерить" data-label="Открыть камеру и примерить" onClick={()=>setNative(true)}><img src={nativeIcon} alt=""/></a>:failed||error||blocked?<a className="primary-action ar-retry" href={pageURL} target="_top">Перезагрузить и попробовать<Icon name="arrow"/></a>:<button className="primary-action ar-launch" disabled={!ready||!supported||status==='launching'} onClick={launch}>{!ready?'Подготовка модели…':status==='launching'?'Запускаем камеру…':!supported?'Проверяем AR…':'Включить камеру и примерить'}<Icon name="ar"/></button>}
-   {ios&&acp&&asset&&!error&&<div className="ar-tests"><span className="small-label">ДВА ПРОБНЫХ СПОСОБА ПЕРЕКЛЮЧЕНИЯ В КАМЕРЕ</span>
+   {ios&&acp5&&asset&&!error&&<div className="ar-tests"><span className="small-label">ДВА ПРОБНЫХ СПОСОБА ПЕРЕКЛЮЧЕНИЯ В КАМЕРЕ</span>
     {tapAsset?<a key={tapAsset.url} className="primary-action ar-native-action ar-test" rel="ar" href={quickLookURL(tapAsset.url)} download="atria-tap.usdz" aria-label="Способ 1: метки под светильником" data-label="Способ 1 · метки под светильником" onClick={()=>setNative(true)}><img src={nativeIcon} alt=""/></a>:<span className="ar-opt-busy"><span className="ar-spinner" aria-hidden="true"/>Готовим способ 1…</span>}
     <a key={'b'+asset.url} ref={bannerRef} className="primary-action ar-native-action ar-test" rel="ar" href={quickLookURL(asset.url)+'&callToAction='+encodeURIComponent('Сменить покрытие')+'&checkoutTitle='+encodeURIComponent('ATRIA L1 · композит')+'&checkoutSubtitle='+encodeURIComponent('Покрытие: '+finishNames[finish])} download="atria.usdz" aria-label="Способ 2: кнопка внизу" data-label="Способ 2 · кнопка «Сменить покрытие»" onClick={()=>setNative(true)}><img src={nativeIcon} alt=""/></a>
     <p className="ar-note">Способ 1: под светильником на стене две метки — коснитесь «Покрытие» или «Свет», чтобы переключить. Способ 2: внизу экрана кнопка «Сменить покрытие» — просмотр закроется и сам откроется со следующим покрытием, светильник нужно будет поставить на стену заново.</p>

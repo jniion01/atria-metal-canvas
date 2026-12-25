@@ -114,3 +114,10 @@ model-viewer[ar-status="session-started"] .ar-opts-live,model-viewer[ar-status="
 .ar-tests{display:grid;gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .ar-info .ar-tests .primary-action{margin-top:0;background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .ar-tests .ar-native-action img{filter:invert(1)}:root[data-theme=dark] .ar-tests .ar-native-action img{filter:none}
+
+.pixel-presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.pixel-presets button{display:grid;gap:5px;padding:5px;border:1px solid var(--line);border-radius:6px;font-size:10px;color:inherit;text-align:center}
+.pixel-presets button.selected{border-color:var(--ink);background:var(--soft)}.pixel-presets svg{display:block;width:100%;aspect-ratio:1;border-radius:3px}
+.pixel-details{margin-top:12px}.pixel-details summary{cursor:pointer;font-size:12px;padding:8px 0}
+.pixel-editor{display:grid;gap:10px;margin-top:6px}.pixel-editor>svg{display:block;width:100%;aspect-ratio:676/672;border-radius:6px;touch-action:none;cursor:crosshair;user-select:none}
+.pixel-tools{display:grid;grid-template-columns:repeat(3,1fr)}

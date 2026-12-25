@@ -8,6 +8,7 @@ export function viewRadius(format,mode,folded=false){
  if(mode==='assembly'&&format==='lamp')return .56;
  if(mode==='assembly'&&format==='lamp7')return .34;
  if(mode==='assembly'&&format==='lamp8')return .38;
+ if(mode==='assembly'&&format==='panel8')return .66;
  if(mode==='assembly')return Math.hypot(w/2+(folded?.085:rim),h/2+(folded?.085:rim),h*.58+.06);
  return Math.hypot(w+rim,h+rim,.09)/2;
 }
