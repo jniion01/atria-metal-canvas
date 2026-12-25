@@ -33,10 +33,27 @@ function panelGeometry(){
  A.screws.forEach(([x,y])=>round(x,y,.0018));A.pull.forEach(([x,y])=>round(x,y,.00165));
  return new THREE.ExtrudeGeometry(s,{depth:A.pt,bevelEnabled:false,curveSegments:16});
 }
-const Skin=({on})=><meshPhysicalMaterial color="#d2d4d5" metalness={1} roughness={.36} anisotropy={.6} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06}/>;
+// Three factory finishes of the decorative skin. The roughness maps are drawn once: long strokes along the
+// lamp for the brushed sheet, short random scuffs for the worn one; the mirror sheet has none.
+const maps={};
+function finishMap(kind){
+ if(maps[kind])return maps[kind];
+ const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');let seed=kind==='brushed'?7:19;
+ const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ x.fillStyle=kind==='brushed'?'#9a9a9a':'#707070';x.fillRect(0,0,512,512);
+ if(kind==='brushed')for(let i=0;i<2600;i++){const px=rnd()*512,py=rnd()*512,l=120+rnd()*380,v=Math.round(70+rnd()*185);x.strokeStyle=`rgba(${v},${v},${v},${.25+rnd()*.5})`;x.lineWidth=.4+rnd()*.9;x.beginPath();x.moveTo(px,py);x.lineTo(px+(rnd()-.5)*1.5,py+l);x.stroke()}
+ else{for(let i=0;i<1400;i++){const px=rnd()*512,py=rnd()*512,a=rnd()*Math.PI,l=6+rnd()*46,v=Math.round(120+rnd()*135);x.strokeStyle=`rgba(${v},${v},${v},${.15+rnd()*.35})`;x.lineWidth=.3+rnd()*.6;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke()}
+  for(let i=0;i<60;i++){const g=x.createRadialGradient(0,0,0,0,0,30+rnd()*60);g.addColorStop(0,'rgba(200,200,200,.07)');g.addColorStop(1,'rgba(200,200,200,0)');x.save();x.translate(rnd()*512,rnd()*512);x.fillStyle=g;x.fillRect(-90,-90,180,180);x.restore()}}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);t.anisotropy=8;return maps[kind]=t;
+}
+const Skin=({on,finish})=>finish==='mirror'
+ ?<meshPhysicalMaterial key="m" color="#e9ebec" metalness={1} roughness={.035} envMapIntensity={1.35} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06}/>
+ :finish==='worn'
+ ?<meshPhysicalMaterial key="w" color="#dcdedf" metalness={1} roughness={.3} roughnessMap={finishMap('worn')} envMapIntensity={1.15} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06}/>
+ :<meshPhysicalMaterial key="b" color="#d2d4d5" metalness={1} roughness={.62} roughnessMap={finishMap('brushed')} anisotropy={.75} anisotropyRotation={Math.PI/2} side={THREE.DoubleSide} emissive={hi(on)} emissiveIntensity={.06}/>;
 const Core=({on})=><meshStandardMaterial color={on?'#3d4a4a':'#303336'} roughness={.88} side={THREE.DoubleSide}/>;
 const Black=()=><meshStandardMaterial color="#1c1d1c" roughness={.85}/>;
-export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady,lampLight=1,onLampButton}){
+export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady,lampLight=1,onLampButton,finish='brushed',touch=false}){
  const root=useRef(),shell=useRef(),clamps=useRef(),acrylic=useRef(),light=useRef(),power=useRef(),cover=useRef(),fix=useRef(),wall=useRef(),halo=useRef();
  const {invalidate,gl}=useThree();
  const {w,h,depth,ta,skin,pt,bar}=A,f=lampFront,zc=f-depth,zp=zc+pt,zg=zp+A.gasket,core=ta-2*skin,inner=depth-ta,zb=f-ta; // zp — inner face of the panel, zb — back of the face
@@ -44,14 +61,14 @@ export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady
   bOut:bottomLayer(w-2*skin,depth-skin,skin,f-skin,f),bCore:bottomLayer(w-2*(ta-skin),inner,core,zb,f),bIn:bottomLayer(w-2*ta,inner,skin,zb,f),
   panel:panelGeometry(),glow:glowTexture(w,h)}),[]);
  const wires=useMemo(()=>{const c=A.cordX,zx=f-A.cordZ,X=-A.zoneX-.004,yt=A.strip/2+.014,yb=-A.zoneY-.004,[ex,ey,,eh]=A.ctrl,[,ry,,rh]=A.rk1;return {
-  cord:[[c,ry-rh/2,zp+.004],[c,A.pclip[1],zp+.0035],[c,-A.iy+.016,zp+.022],[c,-h/2+.012,zx],[c,-h/2-.004,zx],[c,-h/2-.02,zc-.003],[c,-h/2-.3,zc-.0035]],
+  cord:[[A.colX,ry-rh/2,zp+.004],[A.colX,A.pclip[1]+.008,zp+.0035],[A.colX+.012,A.pclip[1],zp+.0035],[A.pclip[0],A.pclip[1],zp+.0035],[c-.012,A.pclip[1],zp+.004],[c,A.pclip[1]-.006,zp+.008],[c,-A.iy+.016,zp+.022],[c,-h/2+.012,zx],[c,-h/2-.004,zx],[c,-h/2-.02,zc-.003],[c,-h/2-.3,zc-.0035]],
   leads:[[ex,ey+eh/2,zp+.003],[X,ey+eh/2+.015,zp+.002],[X,yt,zp+.002],[A.lineX,yt,zp+.002],[A.lineX,A.strip/2,zp+.002]],
   leads2:[[-A.lineX,yt,zp+.002],[-A.lineX,A.strip/2,zp+.002]],
-  button:[[ex,ey-eh/2,zp+.003],[X,ey-eh/2-.01,zp+.002],[X,yb,zp+.002],[0,yb,zp+.004],[0,-A.iy+.018,zp+.02],[0,-h/2+.02,f-A.buttonZ]],
+  button:[[ex,ey-eh/2,zp+.003],[X,ey-eh/2-.01,zp+.002],[X,yb,zp+.002],[A.buttonX,yb,zp+.004],[A.buttonX,-A.iy+.018,zp+.02],[A.buttonX,-h/2+.02,f-A.buttonZ]],
   dc:[[A.psu[0],A.psu[1]+A.psu[3]/2,zp+.01],[A.rk2[0],A.rk2[1]-A.rk2[3]/2,zp+.008]]}},[]);
  useEffect(()=>()=>{Object.values(geo).forEach(g=>g.dispose())},[geo]);
  useEffect(()=>{onModelReady?.(()=>root.current?.userData.arReady?root.current:null);return()=>onModelReady?.(null)},[onModelReady]);
- useEffect(()=>{gl.shadowMap.needsUpdate=true;invalidate()},[gl,invalidate,lampLight]);
+ useEffect(()=>{gl.shadowMap.needsUpdate=true;invalidate()},[gl,invalidate,lampLight,finish,touch]);
  useFrame((_,delta)=>{
   const k=mode==='assembly'?1-Math.exp(-Math.min(delta,.05)*8):1,s=lampStages(mode==='assembly'?explode:0);let changed=false;
   const ease=(object,target)=>{const old=object.position.z;object.position.z=Math.abs(old-target)<.00001?target:THREE.MathUtils.lerp(old,target,k);changed ||= object.position.z!==old};
@@ -67,7 +84,7 @@ export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady
  const press=e=>{if(e.delta>5)return;e.stopPropagation();onLampButton?.()};
  const box=(x,y,z,size,key,mat)=><mesh key={key} castShadow receiveShadow position={[x,y,z]}><boxGeometry args={size}/>{mat}</mesh>;
  const head=(x,y,z,r,len,key,mat)=><mesh key={key} position={[x,y,z]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[r,r,len,16]}/>{mat}</mesh>;
- const sk=<Skin on={on('shell')}/>,co=<Core on={on('shell')}/>,al=<Alu on={on('frame')}/>;
+ const sk=<Skin on={on('shell')} finish={finish}/>,co=<Core on={on('shell')}/>,al=<Alu on={on('frame')}/>;
  return <group ref={root}>
   <group ref={shell}>
    <Part id="shell" {...pick}>
@@ -102,7 +119,10 @@ export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady
     {A.stops.map(x=>box(x,A.stopY,zr,A.stop,'st'+x,al))}
    </Part>
    <group onClick={press} onPointerOver={e=>{e.stopPropagation();document.body.style.cursor='pointer'}} onPointerOut={()=>{document.body.style.cursor=''}}>
-    <mesh position={[A.buttonX,-h/2-.002,f-A.buttonZ]}><cylinderGeometry args={[.009,.009,.004,28]}/><meshStandardMaterial color="#8f9391" metalness={1} roughness={.3} emissive={A.glow} emissiveIntensity={lampLight>0?.25:0}/></mesh>
+    {touch?<>{/* touch sensor: a flat disc flush with the wall, a thin lit ring round it */}
+     <mesh position={[A.buttonX,-h/2-.0004,f-A.buttonZ]}><cylinderGeometry args={[.0081,.0081,.0008,36]}/><meshStandardMaterial color="#17181a" roughness={.25}/></mesh>
+     <mesh position={[A.buttonX,-h/2-.0005,f-A.buttonZ]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[.0066,.0005,8,40]}/><meshStandardMaterial color="#cfe2ff" emissive={A.glow} emissiveIntensity={lampLight>0?1.4:.25}/></mesh>
+    </>:<mesh position={[A.buttonX,-h/2-.002,f-A.buttonZ]}><cylinderGeometry args={[.009,.009,.004,28]}/><meshStandardMaterial color="#8f9391" metalness={1} roughness={.3} emissive={A.glow} emissiveIntensity={lampLight>0?.25:0}/></mesh>}
     <mesh position={[A.buttonX,-h/2+.011,f-A.buttonZ]}><cylinderGeometry args={[.0078,.0078,.02,20]}/><meshStandardMaterial color="#6c706e" metalness={.9} roughness={.4}/></mesh>
    </group>
    <mesh ref={halo} position={[0,0,f+.0006]} userData={{arSkip:true}} renderOrder={3}><planeGeometry args={[w,h]}/><meshBasicMaterial map={geo.glow} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false}/></mesh>
@@ -118,7 +138,7 @@ export function AcpLampModel({mode,explode,selected,onSelect,motion,onModelReady
   <group ref={power}><Part id="power" {...pick}>
    {[A.psu,A.rk1,A.rk2].map(([x,y,a,b,c],i)=><mesh key={i} castShadow position={[x,y,zp+c/2]}><boxGeometry args={[a,b,c]}/><meshStandardMaterial color={on('power')?'#a9c1b7':'#ecece8'} roughness={.6}/></mesh>)}
    <mesh position={[A.ctrl[0],A.ctrl[1],zp+A.ctrl[4]/2]}><boxGeometry args={[A.ctrl[2],A.ctrl[3],A.ctrl[4]]}/><meshStandardMaterial color={on('power')?'#778c83':'#2b2c2b'} roughness={.5}/></mesh>
-   <mesh position={[A.cordX+.005,A.pclip[1],zp+.0045]}><boxGeometry args={[.022,.01,.009]}/><Black/></mesh>
+   <mesh position={[A.pclip[0],A.pclip[1]+.005,zp+.0045]}><boxGeometry args={[.01,.022,.009]}/><Black/></mesh>
    <Wire points={wires.cord} color="#ecece8" radius={.0031}/><Wire points={wires.leads} color="#c8322c"/><Wire points={wires.leads2} color="#c8322c"/><Wire points={wires.button} color="#2b2c2b" radius={.0009}/><Wire points={wires.dc} color="#2b2c2b"/>
   </Part></group>
   <group ref={cover}><Part id="cover" {...pick}>
