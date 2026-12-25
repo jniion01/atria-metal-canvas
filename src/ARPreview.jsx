@@ -8,9 +8,10 @@ import {Icon} from './Icons';
 // Preserve a working reload action even if the user closes and reopens this modal.
 let needsARReload=false;
 const sizes=[['a3','А3','29,7 × 42 см'],['large','100 × 150','100 × 150 см']];
+const finishes=[['mirror','Зеркало'],['worn','Потёртый'],['brushed','Риски']],lights=[[0,'Выкл'],[.2,'Ночной'],[.6,'Средний'],[1,'Полный']];
 const nativeIcon='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#f6f7ef" stroke-width="1.4"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M7 9l5-3 5 3v6l-5 3-5-3zM7 9l5 3 5-3m-5 3v6"/></svg>');
 
-export default function ARPreview({modelSource,modelProps,config,onClose,onFormatChange,unavailable}){
+export default function ARPreview({modelSource,modelProps,config,onClose,onFormatChange,unavailable,finish,light,onFinish,onLight}){
  const viewer=useRef(),dialog=useRef();
  const single=config.construction==='lamp'||config.construction==='lamp2'||config.construction==='lamp3'||config.construction==='lamp4'||config.construction==='lamp5';
  const initialFormat=useRef(config.construction==='lamp4'?'lamp8':config.construction==='lamp3'?'lamp7':single?'lamp':config.format==='large'?'large':'a3').current,buildProps=useRef(modelProps).current,urls=useRef([]);
@@ -52,6 +53,27 @@ export default function ARPreview({modelSource,modelProps,config,onClose,onForma
   return()=>{active=false;cancelAnimationFrame(raf);urls.current.forEach(u=>URL.revokeObjectURL(u));urls.current=[];requestAnimationFrame(()=>before?.focus({preventScroll:true}))};
  },[modelSource,unavailable,ios]);
 
+ // Night lights: the finish and the glow are changed on the real model behind this dialog, then the
+ // asset is exported again and swapped — also inside a running AR session. Timers, not animation
+ // frames: the page's requestAnimationFrame is paused while an immersive session is running.
+ const acp=config.construction==='lamp5',dimmable=acp||config.construction==='lamp2'||config.construction==='lamp3'||config.construction==='lamp4';
+ const [busy,setBusy]=useState(false),variant=useRef(finish+'|'+light);
+ useEffect(()=>{
+  const now=finish+'|'+light;if(variant.current===now||!dimmable)return;variant.current=now;
+  let active=true,timer,tries=0;setBusy(true);
+  const remake=()=>{
+   if(!active)return;const source=modelSource.current?.();
+   if(!source){if(++tries>30){setBusy(false);return}timer=setTimeout(remake,120);return}
+   createARAsset(source,{quickLook:ios}).then(result=>{
+    if(!active){URL.revokeObjectURL(result.url);return}
+    urls.current.push(result.url);setAssets(a=>({...a,[size]:result}));setBusy(false);
+   }).catch(()=>active&&setBusy(false));
+  };
+  timer=setTimeout(remake,260);
+  return()=>{active=false;clearTimeout(timer)};
+ },[finish,light,dimmable,ios,modelSource,size]);
+ const row=(label,items,value,set)=><div className="ar-opt" role="group" aria-label={label} style={{gridTemplateColumns:`repeat(${items.length},1fr)`}}>{items.map(([id,text])=><button key={id} type="button" aria-pressed={value===id} className={value===id?'active':''} disabled={busy&&value!==id} onClick={()=>value!==id&&set?.(id)}>{text}</button>)}</div>;
+ const lampSwitch=extra=>!dimmable?null:<div className={'ar-opts'+(extra?' '+extra:'')}>{acp&&row('Покрытие',finishes,finish,onFinish)}{row('Свечение',lights,light,onLight)}{busy&&<span className="ar-opt-busy" role="status"><span className="ar-spinner" aria-hidden="true"/>Обновляем модель…</span>}</div>;
  const hasAsset=!!asset;
  useEffect(()=>{
   const el=viewer.current;if(ios||!el||!hasAsset||!viewerDefined)return;
@@ -81,12 +103,14 @@ export default function ARPreview({modelSource,modelProps,config,onClose,onForma
   <div className={'ar-model-area'+(ios?' ar-native-area':'')}>{ios&&asset?<div className="ar-native-ready" role="status"><Icon name="ar" size={44}/><strong>Картина готова к примерке</strong><span>Ваша конфигурация и масштаб 1:1</span></div>:asset&&viewerDefined?<model-viewer ref={viewer} src={asset.url} ar={true} ar-modes="webxr" ar-placement="wall" ar-scale="fixed" xr-environment="" ar-usdz-max-texture-size="1536" camera-controls="" disable-pan="" shadow-intensity="1" environment-image="neutral" exposure="1" interaction-prompt="none" alt="Выбранная картина ATRIA в реальном размере">
    <button slot="ar-button" className="ar-hidden-button" aria-hidden="true" tabIndex={-1}/>
    {sizeSwitch('ar-size-live')}
+   {lampSwitch('ar-opts-live')}
    <button slot="exit-webxr-ar-button" className="ar-exit"><Icon name="close"/> Закончить примерку</button>
   </model-viewer>:<div className="ar-loading" role="status">{error?'Модель недоступна':<><span className="ar-spinner"/>Подготавливаем вашу конфигурацию…</>}</div>}</div>
   <div className="ar-info">
    {sizeSwitch()}
+   {lampSwitch()}
    <div className="ar-dimensions"><span>{config.construction==='lamp4'?'Ночник · 24 × 80 × 4,8 см':config.construction==='lamp3'?'Ночник · 21 × 70 × 4,2 см':config.construction==='lamp5'?'Ночник · 30 × 100 × 6,5 см':single?'Ночник · 30 × 100 × 7 см':'Изображение · '+sizes.find(s=>s[0]===size)[2]}</span>{asset&&<span>Снаружи · {(asset.size[0]*100).toFixed(1)} × {(asset.size[1]*100).toFixed(1)} см</span>}</div>
-   <p>{ios?'В Quick Look выберите «AR» и направьте камеру на стену. Дождитесь распознавания поверхности, затем сдвиньте картину в нужное место.':'Наведите камеру на стену и медленно перемещайте телефон. После размещения объект можно двигать одним пальцем'+(single?'.':', а размер — менять кнопками внизу экрана.')}</p>
+   <p>{ios?'В Quick Look выберите «AR» и направьте камеру на стену. Дождитесь распознавания поверхности, затем сдвиньте объект в нужное место.'+(dimmable?(acp?' Покрытие и свечение выбираются здесь, до запуска камеры: чтобы сменить их, закройте просмотр и выберите снова.':' Свечение выбирается здесь, до запуска камеры.'):''):'Наведите камеру на стену и медленно перемещайте телефон. После размещения объект можно двигать одним пальцем'+(dimmable?(acp?', а покрытие и свечение — менять кнопками внизу экрана.':', а свечение — менять кнопками внизу экрана.'):single?'.':', а размер — менять кнопками внизу экрана.')}</p>
    <p className="ar-note">Нужны свет и заметная фактура стены. Размер зафиксирован; точность привязки зависит от камеры и отслеживания.</p>
    {error&&<p role="alert" className="ar-error">{error}</p>}
    {failed&&<p role="alert" className="ar-error">Не удалось включить камеру. Проверьте разрешения камеры и AR в настройках сайта. После отказа нужен новый запуск страницы.</p>}
