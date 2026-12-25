@@ -6,8 +6,8 @@ import {checkPanel,fixes,RULES} from './panelCheck';
 const CW=26,CH=16,W=GRID.cols*CW,H=GRID.rows*CH,C=GRID.cols;
 const pathOf=rows=>{let d='';for(let j=0;j<GRID.rows;j++)for(let i=0;i<C;i++)if(getPixel(rows,i,j))d+=`M${i*CW+2} ${j*CH+3}a1 1 0 0 1 1-1h20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-20a1 1 0 0 1-1-1z`;return d};
 const cellsPath=cells=>cells.map(k=>`M${(k%C)*CW} ${(k/C|0)*CH}h${CW}v${CH}h-${CW}z`).join('');
-const tone={lattice:'#ff6b57',islands:'#ffb020',lonely:'#5aa9ff'},word={ok:'Можно резать',warn:'Есть замечания',fail:'Нужно исправить'};
-export function PixelThumb({rows}){return <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><rect width={W} height={H} fill="#23262b"/><path d={pathOf(rows)} fill="#dbe9ff"/></svg>}
+const tone={lattice:'#e2553f',islands:'#d9a021',lonely:'#8f9a86'},word={ok:'Можно резать',warn:'Есть замечания',fail:'Нужно исправить'};
+export function PixelThumb({rows}){return <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><rect width={W} height={H} fill="#1f221d"/><path d={pathOf(rows)} fill="#eef1f4"/></svg>}
 export function PixelEditor({rows,onChange,onStudio}){
  const [draft,setDraft]=useState(rows),[tool,setTool]=useState('draw'),[mirror,setMirror]=useState(false),[focus,setFocus]=useState(null);
  const [past,setPast]=useState([]),[future,setFuture]=useState([]);
@@ -31,10 +31,10 @@ export function PixelEditor({rows,onChange,onStudio}){
    <button type="button" className="pixel-chip" disabled={!past.length} onClick={undo} aria-label="Отменить">↶</button><button type="button" className="pixel-chip" disabled={!future.length} onClick={redo} aria-label="Вернуть">↷</button>
   </div>
   <svg ref={svg} className={'pixel-canvas tool-'+tool} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Поле рисунка 26 на 42 окна: ведите пальцем или мышью" onPointerDown={down} onPointerMove={paint} onPointerUp={up} onPointerCancel={up}>
-   <rect width={W} height={H} fill="#23262b"/>
-   <path d={Array.from({length:C-1},(_,i)=>`M${(i+1)*CW} 0V${H}`).join('')+Array.from({length:GRID.rows-1},(_,j)=>`M0 ${(j+1)*CH}H${W}`).join('')} stroke="#343941" strokeWidth="1" fill="none"/>
-   {mirror&&<path d={`M${W/2} 0V${H}`} stroke="#8fbcff" strokeWidth="2" strokeDasharray="10 8"/>}
-   <path d={pathOf(draft)} fill="#dbe9ff"/>
+   <rect width={W} height={H} fill="#1f221d"/>
+   <path d={Array.from({length:C-1},(_,i)=>`M${(i+1)*CW} 0V${H}`).join('')+Array.from({length:GRID.rows-1},(_,j)=>`M0 ${(j+1)*CH}H${W}`).join('')} stroke="#31352e" strokeWidth="1" fill="none"/>
+   {mirror&&<path d={`M${W/2} 0V${H}`} stroke="#eef1f4" strokeOpacity=".6" strokeWidth="2" strokeDasharray="10 8"/>}
+   <path d={pathOf(draft)} fill="#eef1f4"/>
    {shown.map(i=><path key={i.id} d={cellsPath(i.cells)} fill={tone[i.id]} fillOpacity={i.id==='islands'?.5:.38} stroke={tone[i.id]} strokeOpacity=".9" strokeWidth="1.5" pointerEvents="none"/>)}
   </svg>
   <div className="pixel-bar">

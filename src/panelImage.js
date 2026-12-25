@@ -23,3 +23,18 @@ export function imageToRows(image,p){
   if(on!==p.invert)v+=2**(C-1-i)}rows.push(v)}
  return rows;
 }
+
+// Starting point for a new photo: Otsu's threshold, and the polarity that leaves the edge of the frame dark,
+// so the subject glows and the background stays sheet.
+export function autoParams(image,base=defaults){
+ const p={...base,invert:false},c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true}),{sx,sy,side}=cropOf(image,p);
+ g.fillStyle='#000';g.fillRect(0,0,W,H);g.drawImage(image,sx,sy,side,side,0,0,W,H);
+ const d=g.getImageData(0,0,W,H).data,hist=new Float64Array(256);let edge=0,n=0;
+ const lum=q=>(.2126*d[q*4]+.7152*d[q*4+1]+.0722*d[q*4+2]);
+ for(let q=0;q<W*H;q++)hist[Math.round(lum(q))]++;
+ let sum=0,all=0;for(let v=0;v<256;v++){sum+=v*hist[v];all+=hist[v]}
+ let best=0,cut=128,w0=0,s0=0;for(let v=0;v<256;v++){w0+=hist[v];if(!w0||w0===all)continue;s0+=v*hist[v];const m0=s0/w0,m1=(sum-s0)/(all-w0),between=w0*(all-w0)*(m0-m1)**2;if(between>best){best=between;cut=v}}
+ for(let x=0;x<W;x++){edge+=lum(x)+lum((H-1)*W+x);n+=2}for(let y=0;y<H;y++){edge+=lum(y*W)+lum(y*W+W-1);n+=2}
+ return {...p,level:Math.min(90,Math.max(10,Math.round(cut/255*100))),invert:edge/n>cut};
+}
+export const examples=[['knight-cups','Рыцарь кубков'],['knight-swords','Рыцарь мечей'],['cavalier','Всадник']];
