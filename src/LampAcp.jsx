@@ -8,12 +8,6 @@ import {ACP} from './lampAcp';
 import {PANEL} from './panelAcp';
 import {GRID,pixelCentres} from './panelPatterns';
 import {skinParams} from './acpFinish';
-// The black print on the opal sheet: one texture serves as colour and as glow, so ink stays dark when lit.
-function Print({url,z,on,light,glow}){
- const {invalidate}=useThree(),[map,setMap]=React.useState(null);
- useEffect(()=>{let live=true,made;const i=new Image();i.onload=()=>{if(!live)return;const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.fillStyle='#f1f4f8';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0);made=new THREE.CanvasTexture(c);made.colorSpace=THREE.SRGBColorSpace;made.anisotropy=8;setMap(made);invalidate()};i.src=url;return()=>{live=false;made?.dispose()}},[url,invalidate]);
- return map?<mesh position={[0,0,z]}><planeGeometry args={[.676,.672]}/><meshStandardMaterial key={map.uuid} map={map} emissiveMap={map} color={on?'#dff0ea':'#ffffff'} roughness={.9} emissive={glow} emissiveIntensity={1.9*light} userData={{glow:true}}/></mesh>:null;
-}
 // ATRIA L1-1000 in aluminium composite, 300 × 1000 × 65 mm. One routed-and-folded 3 mm sheet
 // (0.3 mm skins, dark core) makes the face and four walls. A glued 10 × 10 bar frame carries
 // the recessed 2 mm aluminium back panel; the opal sheet sits between two glued rails under
@@ -23,7 +17,6 @@ function pixelGlow(A,bits){
  const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d'),k=1024/A.h,[hw,hh]=GRID.hole;
  x.fillStyle='#000';x.fillRect(0,0,1024,1024);x.shadowColor='#9fc2ff';x.shadowOffsetY=4000;
  for(const [blur,alpha] of [[34,.5],[12,.55]]){x.shadowBlur=blur;x.globalAlpha=alpha;x.beginPath();if(bits.cut)bits.cut.forEach(o=>{o.forEach(([px,py],i)=>x[i?'lineTo':'moveTo'](512+px*k,512-py*k-4000));x.closePath()});else pixelCentres(bits).forEach(([px,py])=>x.rect(512+(px-hw/2)*k,512-(py+hh/2)*k-4000,hw*k,hh*k));x.fill()}
- if(bits.ink){x.shadowColor='transparent';x.shadowBlur=0;x.shadowOffsetY=0;x.globalAlpha=1;x.beginPath();bits.cut.forEach(o=>{o.forEach(([px,py],i)=>x[i?'lineTo':'moveTo'](512+px*k,512-py*k));x.closePath()});x.fill()} // the bloom must not wash the drawing out
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 // One model, two products: the L1 night light (a star) and the 800 × 800 panel (a pixel picture).
@@ -132,7 +125,6 @@ function Model({mode,explode,selected,onSelect,motion,onModelReady,lampLight=1,o
   </group>
   <group ref={acrylic} name="Acrylic"><Part id="diffuser" {...pick}>
    <mesh position={[0,0,zb-A.acrylic[2]/2-.0001]}><boxGeometry args={A.acrylic}/><meshStandardMaterial color={on('diffuser')?'#dff0ea':'#f1f4f8'} roughness={.92} emissive={A.glow} emissiveIntensity={1.9*lampLight} userData={{glow:true,dim:1.9}}/></mesh>
-   {panel&&bits.ink&&<Print url={bits.ink} z={zb+.0006} on={on('diffuser')} light={lampLight} glow={A.glow}/>}
   </Part></group>
   <group ref={clamps}><Part id="diffuser" {...pick}>{[-1,1].flatMap(s=>A.clampY.map(y=><React.Fragment key={`${s}${y}`}>
    {box(s*A.clampX,y,zcl,A.clamp,'c',<Alu on={on('diffuser')}/>)}

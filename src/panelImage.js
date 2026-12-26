@@ -2,9 +2,9 @@ import {GRID} from './panelPatterns';
 // A photo → pixel picture. The crop is always the square zone of the panel; `style` decides what becomes a window.
 const C=GRID.cols,R=GRID.rows,K=4,W=C*K,H=R*K,B=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
 export const styles=[['silhouette','Силуэт','Светлое становится окнами. Для логотипов, знаков и контрастных фигур.'],['halftone','Растр','Полутона передаются плотностью окон, как в газетной печати. Для портретов и фото.'],['outline','Контур','Окна идут по границам формы. Лёгкий, линейный рисунок.'],['stripes','Полосы','Средние тона — через строку, светлое — сплошь. Графичный вариант фото.']];
-export const defaults={mode:'figure',hole:'figure',reach:16,details:true,flip:false,smooth:20,bridge:8,bridges:true,taps:[],style:'silhouette',level:50,contrast:100,zoom:100,x:0,y:0,invert:false,clean:true,fit:true};
+export const defaults={mode:'figure',hole:'figure',find:'object',reach:50,gaps:false,strokes:[],smooth:20,bridge:8,bridges:true,taps:[],style:'silhouette',level:50,contrast:100,zoom:100,x:0,y:0,invert:false,clean:true,fit:true};
 // The square of the source that lands on the panel, in image pixels.
-export function cropOf(image,{zoom,x,y}){const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height,side=Math.min(iw,ih)/(zoom/100);return {sx:(iw-side)/2+Math.abs(iw-side)/2*x/100,sy:(ih-side)/2+Math.abs(ih-side)/2*y/100,side}}
+export function cropOf(image,{zoom,x,y}){const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height,side=Math.min(iw,ih)/(zoom/100);return {sx:(iw-side)/2+iw/2*x/100,sy:(ih-side)/2+ih/2*y/100,side}}
 // What surrounds the picture when it is smaller than the panel: the mean colour of its own edge. A transparent
 // picture gets the tone opposite to its content, so a dark logo stands on light and the other way round.
 const backs=new WeakMap();
@@ -13,8 +13,8 @@ export function backdrop(image){
  const n=64,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,n,n);
  const d=g.getImageData(0,0,n,n).data,e=[];let clear=0,l=0,a=0;
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const q=(y*n+x)*4;l+=(.2126*d[q]+.7152*d[q+1]+.0722*d[q+2])*d[q+3];a+=d[q+3];if(x&&y&&x<n-1&&y<n-1)continue;if(d[q+3]<128)clear++;else e.push([d[q],d[q+1],d[q+2]])}
- let out;if(clear>e.length)out={css:l/(a||1)>128?'#000':'#fff',even:true};
- else{const m=[0,1,2].map(i=>e.reduce((s,v)=>s+v[i],0)/e.length),spread=e.reduce((s,v)=>s+Math.abs(v[0]-m[0])+Math.abs(v[1]-m[1])+Math.abs(v[2]-m[2]),0)/e.length;out={css:`rgb(${m.map(Math.round).join()})`,even:spread<24}}
+ let out;if(clear>e.length)out={css:l/(a||1)>128?'#000':'#fff',even:true,plain:true};
+ else{const m=[0,1,2].map(i=>e.reduce((s,v)=>s+v[i],0)/e.length),spread=e.reduce((s,v)=>s+Math.abs(v[0]-m[0])+Math.abs(v[1]-m[1])+Math.abs(v[2]-m[2]),0)/e.length;out={css:`rgb(${m.map(Math.round).join()})`,even:spread<24,plain:spread<7}}
  backs.set(image,out);return out;
 }
 export function imageToRows(image,p){
@@ -51,4 +51,4 @@ export function autoParams(image,base=defaults){
  for(let x=0;x<W;x++){edge+=lum(x)+lum((H-1)*W+x);n+=2}for(let y=0;y<H;y++){edge+=lum(y*W)+lum(y*W+W-1);n+=2}
  return {...p,level:Math.min(90,Math.max(10,Math.round(cut/255*100))),invert:edge/n>cut,...(p.mode==='figure'?{hole:'figure',level:50}:{hole:edge/n>cut?'dark':'light'})};
 }
-export const examples=[['horse','Конь',{}],['knight-wands','Рыцарь жезлов',{y:-50,zoom:112}],['knight-cups','Рыцарь кубков',{y:-50,zoom:112}],['knight-swords','Рыцарь мечей',{y:-70,zoom:112}]];
+export const examples=[['horse','Конь'],['heart-swords','Сердце и мечи'],['page-cups','Паж с кубком'],['two-swords','Скрещённые мечи']];
