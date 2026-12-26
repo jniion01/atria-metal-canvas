@@ -192,3 +192,4 @@ model-viewer[ar-status="session-started"] .ar-opts-live,model-viewer[ar-status="
 .studio-mode button{padding:4px 6px;line-height:1.25}
 .cut-canvas.is-paint{cursor:crosshair;touch-action:none}
 .studio-seek{display:grid;place-items:center;align-content:center;gap:12px;aspect-ratio:676/672;border:1px dashed var(--muted);text-align:center;padding:24px}.studio-seek strong{font-weight:400;font-size:17px}.studio-seek span:last-child{font-size:12px;line-height:1.6;color:var(--muted);max-width:260px}
+.studio-lines{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.studio-lines button{display:grid;gap:6px;padding:10px;border:1px solid var(--line);font-size:12px;color:inherit;text-align:left}.studio-lines svg{display:block;width:48px;height:34px}.studio-lines button.selected{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.studio-lines button:disabled{opacity:.4}

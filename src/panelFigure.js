@@ -1,5 +1,5 @@
 import {cropOf,backdrop} from './panelImage';
-import {cutFromField,GRID_CUT} from './panelCut';
+import {cutFromField,openRound,GRID_CUT} from './panelCut';
 // Silhouette: the object of the photo becomes one clean shape with nothing inside, and that shape is cut out.
 // The object is found by a small neural network (photos, busy pictures) or by the colour of a plain background.
 const {NX,NY,PX}=GRID_CUT,M=NX*NY,maps=new WeakMap();let worker,serial=0;const waiting=new Map();
@@ -41,8 +41,12 @@ function byObject(image,p){
 }
 function mask(image,p){
  let m=p.find==='object'?byObject(image,p):byColour(image,p);m=grow(shrink(m,1),1);
- // Nothing flimsy: strands thinner than about 9 mm go, and slits that narrow close (they would leave weak tongues of sheet).
- if(p.clean){const shut=shrink(grow(m,3),3),edge=grow(not(shut),2),slit=shut.map((v,k)=>v&&!m[k]&&!edge[k]?1:0),fill=grow(slit,2);m=m.map((v,k)=>v||(fill[k]&&shut[k])?1:0);const body=grow(grow(shrink(m,3),3),2);m=m.map((v,k)=>v&&body[k]?1:0)}
+ const fillGaps=()=>regions(not(m)).list.forEach(o=>{if(!o.edge&&(!p.gaps||o.cells.length*PX*PX<900))o.cells.forEach(k=>{m[k]=1})});
+ // Nothing flimsy: slits under 10 mm close (they would leave weak tongues of sheet), and whatever is thinner than the
+ // chosen width goes. The corners a round tool would eat are given back.
+ {const shut=not(openRound(not(m),10,1)),slit=shut.map((v,k)=>v&&!m[k]?1:0);regions(slit).list.forEach(o=>{if(o.cells.length*PX*PX>120)o.cells.forEach(k=>{m[k]=1})});
+  const wide=openRound(not(m),p.thin+3,1);regions(not(m)).list.forEach(o=>{if(!o.edge&&!o.cells.some(k=>wide[k]))o.cells.forEach(k=>{m[k]=1})}); // a wide gap may be closed only by a strand that is about to go
+  if(p.thin>3){const body=grow(openRound(m,p.thin),1);m=m.map((v,k)=>v&&body[k]?1:0)}}
  const parts=regions(m).list,big=Math.max(0,...parts.map(o=>o.cells.length));parts.forEach(o=>{if(o.cells.length<big*(p.clean?.05:.004))o.cells.forEach(k=>{m[k]=0})});
  if(p.strokes.length){ // hand corrections are kept in photo pixels, so they follow the picture when it moves
   const c=document.createElement('canvas');c.width=NX;c.height=NY;const g=c.getContext('2d',{willReadFrequently:true}),o=g.createImageData(NX,NY),{sx,sy,side}=cropOf(image,p),k=NX/side,l=NY/side;m.forEach((v,i)=>{o.data[i*4]=v*255;o.data[i*4+3]=255});g.putImageData(o,0,0);g.lineCap=g.lineJoin='round';
@@ -50,10 +54,10 @@ function mask(image,p){
   const e=g.getImageData(0,0,NX,NY).data;m=m.map((_,i)=>e[i*4]>127?1:0);
  }
  // One spot, nothing inside: closed gaps are filled unless they are asked for.
- regions(not(m)).list.forEach(o=>{if(!o.edge&&(!p.gaps||o.cells.length*PX*PX<900))o.cells.forEach(k=>{m[k]=1})});return m;
+ fillGaps();return m;
 }
 const kept=new Map(),ids=new WeakMap();let last=0;
-const maskOf=(image,p)=>{if(!ids.has(image))ids.set(image,++last);const key=ids.get(image)+JSON.stringify(['find','reach','zoom','x','y','clean','gaps','strokes'].map(k=>p[k]));if(!kept.has(key)){if(kept.size>5)kept.delete(kept.keys().next().value);kept.set(key,mask(image,p))}return kept.get(key)};
+const maskOf=(image,p)=>{if(!ids.has(image))ids.set(image,++last);const key=ids.get(image)+JSON.stringify(['find','reach','zoom','x','y','clean','gaps','thin','strokes'].map(k=>p[k]));if(!kept.has(key)){if(kept.size>5)kept.delete(kept.keys().next().value);kept.set(key,mask(image,p))}return kept.get(key)};
 export function figureFromImage(image,p,quick=false){
  if(p.find==='object'&&!maps.has(image))return null;const m=maskOf(image,p),share=m.reduce((s,v)=>s+v,0)/M;
  return {...cutFromField(Float32Array.from(m,v=>p.hole==='ground'?1-v:v),{...p,bridges:true},quick),lost:share>.93?'all':share<.01?'none':null};
@@ -61,7 +65,7 @@ export function figureFromImage(image,p,quick=false){
 // A picture in a plain passe-partout (a scan of a card, a framed print): what looks like the object is just the
 // rectangle of the picture itself. Returns the inside of the frame as a new picture, or null.
 export function insideFrame(image){
- const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height,view={find:'color',reach:50,clean:true,gaps:false,strokes:[],zoom:Math.min(iw,ih)/Math.max(iw,ih)*92,x:0,y:0},m=maskOf(image,view),{sx,sy,side}=cropOf(image,view);let a=NX,b=NY,c=-1,d=-1,n=0;
+ const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height,view={find:'color',reach:50,clean:true,gaps:false,thin:0,strokes:[],zoom:Math.min(iw,ih)/Math.max(iw,ih)*92,x:0,y:0},m=maskOf(image,view),{sx,sy,side}=cropOf(image,view);let a=NX,b=NY,c=-1,d=-1,n=0;
  m.forEach((v,k)=>{if(!v)return;n++;const x=k%NX,y=k/NX|0;if(x<a)a=x;if(x>c)c=x;if(y<b)b=y;if(y>d)d=y});if(c<0||n<(c-a+1)*(d-b+1)*.95||n<M*.12)return null;
  const u=side/NX,v=side/NY,w=(c-a+1)*u,h=(d-b+1)*v,q=.025*Math.min(w,h),o=document.createElement('canvas');o.width=Math.round(w-2*q);o.height=Math.round(h-2*q);if(o.width<60||o.height<60)return null;
  o.getContext('2d').drawImage(image,sx+a*u+q,sy+b*v+q,w-2*q,h-2*q,0,0,o.width,o.height);return o;

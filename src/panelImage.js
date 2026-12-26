@@ -2,7 +2,7 @@ import {GRID} from './panelPatterns';
 // A photo → pixel picture. The crop is always the square zone of the panel; `style` decides what becomes a window.
 const C=GRID.cols,R=GRID.rows,K=4,W=C*K,H=R*K,B=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
 export const styles=[['silhouette','Силуэт','Светлое становится окнами. Для логотипов, знаков и контрастных фигур.'],['halftone','Растр','Полутона передаются плотностью окон, как в газетной печати. Для портретов и фото.'],['outline','Контур','Окна идут по границам формы. Лёгкий, линейный рисунок.'],['stripes','Полосы','Средние тона — через строку, светлое — сплошь. Графичный вариант фото.']];
-export const defaults={mode:'figure',hole:'figure',find:'object',reach:50,gaps:false,strokes:[],smooth:20,bridge:8,bridges:true,taps:[],style:'silhouette',level:50,contrast:100,zoom:100,x:0,y:0,invert:false,clean:true,fit:true};
+export const defaults={mode:'figure',hole:'figure',find:'object',reach:50,gaps:false,strokes:[],line:'mixed',thin:14,smooth:40,bridge:8,bridges:true,taps:[],style:'silhouette',level:50,contrast:100,zoom:100,x:0,y:0,invert:false,clean:true,fit:true};
 // The square of the source that lands on the panel, in image pixels.
 export function cropOf(image,{zoom,x,y}){const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height,side=Math.min(iw,ih)/(zoom/100);return {sx:(iw-side)/2+iw/2*x/100,sy:(ih-side)/2+ih/2*y/100,side}}
 // What surrounds the picture when it is smaller than the panel: the mean colour of its own edge. A transparent

@@ -1,4 +1,5 @@
 import {cropOf,backdrop} from './panelImage';
+import {drawContour,flatten} from './contour';
 // A picture as one smooth cut-out: the chosen tone of the photo becomes a real opening in the face.
 // Everything works on a signed field (positive = opening) sampled every 1.5 mm; the outline is taken at its
 // zero level with sub-pixel interpolation, so the cutter gets smooth curves, not pixel steps.
@@ -32,6 +33,8 @@ function groups(inside,diagonal){
 }
 // Cells of a shape narrower than 2r: what an opening with a disc of radius r takes away (corners ignored).
 function narrow(inside,r){const a=distance(k=>!inside(k)).d,b=distance(k=>a[k]>r).d;return groups(k=>inside(k)&&b[k]>r+.35,true).list.filter(g=>g.cells.length>14)}
+// Opening of a NX × NY mask with a round tool of the given diameter in mm: what is left is at least that wide.
+export function openRound(m,mm,outside=0){const r=mm/2/PX,at=k=>{const x=k%W-P,y=(k/W|0)-P;return x<0||y<0||x>=NX||y>=NY?outside:m[y*NX+x]},a=distance(k=>!at(k)).d,b=distance(k=>a[k]>r).d;return m.map((v,i)=>v&&b[((i/NX|0)+P)*W+i%NX+P]<=r+.3?1:0)}
 const T=0,R=1,B=2,L=3,CASES=[[],[[T,L]],[[R,T]],[[R,L]],[[B,R]],[[T,L],[B,R]],[[B,T]],[[B,L]],[[L,B]],[[T,B]],[[R,T],[L,B]],[[R,B]],[[L,R]],[[T,R]],[[L,T]],[]];
 function outlines(f){
  const next=new Map(),pt=new Map();
@@ -57,7 +60,7 @@ export function cutFromImage(image,p,quick=false){
 }
 // `a` — how much each cell wants to be an opening (0…1), `level` — where the line between opening and sheet runs.
 export function cutFromField(a,p,quick=false,level=.5){
- blur(a,NX,NY,(1.2+p.smooth/100*9)/PX);const f=new Float32Array(N).fill(-S),taps=p.mode==='figure'?[]:p.taps;
+ blur(a,NX,NY,1.9/PX);let f=new Float32Array(N).fill(-S),taps=p.mode==='figure'?[]:p.taps;
  for(let y=0;y<NY;y++)for(let x=0;x<NX;x++)f[(y+P)*W+x+P]=a[y*NX+x]-level;
  const solid=k=>f[k]<=0,open=k=>f[k]>0,force=(cells,to)=>cells.forEach(k=>{f[k]=to*Math.max(Math.abs(f[k]),1e-3)});
  if(p.clean){groups(open).list.forEach(o=>cm2(o.cells.length)<(p.mode==='figure'?18:CUT_RULES.smallHole)&&force(o.cells,-1));groups(solid,true).list.forEach(o=>!o.edge&&cm2(o.cells.length)<CUT_RULES.smallSheet&&force(o.cells,1))}
@@ -86,9 +89,11 @@ export function cutFromField(a,p,quick=false,level=.5){
    bridges.push([...toMm(k),...toMm(m)])});
  }
  const all=outlines(f),holes=all.filter(o=>area(o)>0),dropped=all.filter(o=>area(o)<0);
- if(quick)return {polys:all.map(o=>simplify(o,.6)).filter(o=>o.length>2)}; // thumbnail: loose pieces stay visible
+ if(quick)return {polys:all.map(o=>flatten(drawContour(o,p.line,tolerance(p.smooth))))}; // thumbnail: loose pieces stay visible
  // What lies inside a loose piece falls out together with it.
- const polys=holes.filter(o=>!holes.some(q=>q!==o&&contains(q,o[0]))).map(o=>simplify(o,.25)).filter(o=>o.length>2);
+ // The outline is redrawn from lines and arcs; everything below checks that drawn outline, not the raw one.
+ const nodes=holes.filter(o=>!holes.some(q=>q!==o&&contains(q,o[0]))).map(o=>drawContour(o,p.line,tolerance(p.smooth))),polys=nodes.map(o=>flatten(o));
+ {const c=document.createElement('canvas');c.width=NX;c.height=NY;const g=c.getContext('2d',{willReadFrequently:true});g.scale(1/PX,1/PX);g.beginPath();polys.forEach(o=>{o.forEach((q,i)=>g[i?'lineTo':'moveTo'](q[0],q[1]));g.closePath()});g.fill();const d=g.getImageData(0,0,NX,NY).data;f=new Float32Array(N).fill(-S);for(let y=0;y<NY;y++)for(let x=0;x<NX;x++)f[(y+P)*W+x+P]=d[(y*NX+x)*4+3]/255-.5}
  const share=polys.reduce((s,o)=>s+area(o),0)/(FIELD[0]*FIELD[1]);
  const thin=narrow(solid,CUT_RULES.thin/2/PX*.8).flatMap(o=>o.cells),slot=narrow(open,CUT_RULES.slot/2/PX).flatMap(o=>o.cells);
  const deep=distance(open).d,neck=CUT_RULES.neck/2/PX,held=groups(k=>deep[k]>neck).list.filter(o=>!o.edge&&cm2(o.cells.length)>CUT_RULES.held&&!dropped.some(q=>contains(q,toMm(o.cells[0]))));
@@ -97,8 +102,11 @@ export function cutFromField(a,p,quick=false,level=.5){
  if(dropped.length)add('drop','fail',dropped.length);
  if(p.mode==='figure'){if(share>.7)add('wide','warn')}else if(share>CUT_RULES.openFail)add('open','fail');else if(share>CUT_RULES.openWarn)add('open','warn');
  if(thin.length)add('thin','warn');if(held.length)add('held','warn',held.length);if(long.length)add('long','warn',long.length);if(slot.length)add('slot','note');
- return {polys,dropped,bridges,marks:{thin:thin.map(toMm),slot:slot.map(toMm),held:held.flatMap(o=>o.cells.filter(k=>k%2===0&&(k/W|0)%2===0)).map(toMm)},check:{open:Math.round(share*100),bridges:bridges.length,issues}};
+ const parts=nodes.flat(),lines=parts.filter(v=>!v[2]).length;
+ return {polys,nodes,dropped,bridges,marks:{thin:thin.map(toMm),slot:slot.map(toMm),held:held.flatMap(o=>o.cells.filter(k=>k%2===0&&(k/W|0)%2===0)).map(toMm)},check:{open:Math.round(share*100),bridges:bridges.length,lines,arcs:parts.length-lines,issues}};
 }
+// How far the drawn line may leave the found edge, mm.
+export const tolerance=v=>.5+(v/100)**1.6*15;
 export const statusOf=check=>check.issues.some(i=>i[1]==='fail')?'fail':check.issues.some(i=>i[1]==='warn')?'warn':'ok';
 export const issueText={
  empty:['Отверстия нет','При таком пороге вырезать нечего. Сдвиньте порог яркости или выберите другой тон.'],
@@ -110,13 +118,14 @@ export const issueText={
  long:['Длинный мостик',`Мостик длиннее ${CUT_RULES.longBridge} мм будет заметен и мягок. Сделайте его шире или уменьшите просвет.`],
  slot:['Узкий паз',`Местами отверстие уже ${CUT_RULES.slot} мм: фреза скруглит эти места, свет там будет слабее.`],
 };
-// Storage: a point is four characters, 0.25 mm steps, so a picture fits into a shared link.
-const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',put=v=>{const n=Math.max(0,Math.min(4095,Math.round(v*4)));return A[n>>6]+A[n&63]};
-export function encodeCut(polys){for(let tol=.25;;tol*=1.5){const s=polys.map(o=>simplify(o,tol)).filter(o=>o.length>2).map(o=>o.map(q=>put(q[0])+put(q[1])).join('')).join('.');if(s.length<5200||tol>3)return s}}
-export function decodeCut(s){
- if(typeof s!=='string'||!s||s.length>20000||!/^[\w.-]+$/.test(s))return null;const get=(o,i)=>(A.indexOf(o[i])*64+A.indexOf(o[i+1]))/4;
- const polys=s.split('.').filter(o=>o.length>=12&&o.length%4===0).map(o=>Array.from({length:o.length/4},(_,i)=>[get(o,i*4),get(o,i*4+2)]));return polys.length?polys:null;
+// Storage: a node is nine characters (x, y in 1/256 mm steps and the bulge), so a picture fits into a shared link.
+// Older links hold plain points, four characters each; they still open.
+const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',put=v=>{const n=Math.max(0,Math.min(262143,Math.round(v)));return A[n>>12]+A[n>>6&63]+A[n&63]},num=(o,i,k)=>{let v=0;for(let j=0;j<k;j++)v=v*64+A.indexOf(o[i+j]);return v};
+export const encodeCut=nodes=>'~'+nodes.map(o=>o.map(([x,y,b])=>put(x*256)+put(y*256)+put((b+1)*131071)).join('')).join('.');
+export function decodeNodes(s){
+ if(typeof s!=='string'||s.length<13||s.length>60000||!/^~?[\w.-]+$/.test(s))return null;const fine=s[0]==='~',k=fine?9:4,list=(fine?s.slice(1):s).split('.').filter(o=>o.length>=2*k&&o.length%k===0).map(o=>Array.from({length:o.length/k},(_,i)=>{if(!fine)return [num(o,i*4,2)/4,num(o,i*4+2,2)/4,0];const b=num(o,i*9+6,3)/131071-1;return [num(o,i*9,3)/256,num(o,i*9+3,3)/256,Math.abs(b)<2e-5?0:b]}));return list.length?list:null;
 }
+export const decodeCut=s=>decodeNodes(s)?.map(o=>flatten(o))||null;
 export const cutPath=polys=>polys.map(o=>'M'+o.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')+'Z').join('');
 // Metres from the panel centre, for the 3D face.
 export const toWorld=polys=>polys.map(o=>o.map(([x,y])=>[(x-FIELD[0]/2)/1000,(FIELD[1]/2-y)/1000]));
